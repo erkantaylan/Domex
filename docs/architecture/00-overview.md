@@ -16,7 +16,7 @@ So before lesson 3, we pick a shape. Below are five ways to do it, what each cos
 
 | Style | The idea in one line | Effort to move there | Fit for a class of beginners | Fit for the roadmap | Biggest risk |
 |---|---|---|---|---|---|
-| [Layered](01-layered.md) | Four folders by job (`core/`, `bot/`, `server/`, `web/`) with a test that checks who may import whom. | M | Strong. One question tells you where code goes: rules, Discord, web routes or a page. | Good for every lesson. Teams go in `core/`, pages in `web/`. | `core/` turns into a junk drawer, and the bot-to-web interface keeps growing. |
+| [Layered MVC](01-layered.md) | Game rules and data in `models/`, with two front doors (`discord/`, `web/`) that each have their own controllers and views, and a test that checks who may import whom. | M, at the top end | Strong. Two questions tell you where code goes: model, controller or view, and Discord or web. The game pushing updates to views needs explaining. | Good for every lesson. Teams go in `models/` and `discord/`, pages in `web/views/`. | `models/` turns into a junk drawer, the bot-to-web interface keeps growing, and `game.ts` keeps writing Discord text until that's moved into views. |
 | [Hexagonal](02-hexagonal.md) | The game rules sit in the middle and plug into Discord, Postgres and test fakes through small interfaces called ports. | M | Mixed. "Where is a guess saved?" becomes three files instead of one. | Strong for teams and the tournament rules, weak for stats and admin pages. | Ports designed too early get reshaped later, and fakes can pass tests that Postgres would fail. |
 | [Vertical slices](03-vertical-slices.md) | One folder per feature, holding its command, routes, page, queries and tests. | M | Good for showing one feature at a time, confusing when code is copied on purpose. | Good for the website half (login, stats, admin), weak for the game half. | The shared game engine becomes a second big kernel that every slice depends on. |
 | [Event-driven](04-event-driven.md) | The game announces what happened on a bus, and Discord, the database, the log and a live dashboard each listen. | L | Weak at first. You read "emit GuessMade" and then hunt for every listener. | Strong for lessons 5 and 6: live leaderboards and the tournament bracket. | Order and errors get subtle: a guess must be saved before it gets a ✅, and a broken listener fails quietly. |
@@ -38,38 +38,38 @@ These aren't five rival camps. Most of them build on the first one.
 ```mermaid
 flowchart TD
   today["Today: flat src/, one program, one big fetch handler"]
-  layered["Layered: core/, bot/, server/, web/"]
+  layered["Layered MVC: models/, discord/ and web/ with controllers and views"]
   slices["Vertical slices: one folder per feature"]
   hex["Hexagonal: ports around the game core"]
-  events["Event-driven: a bus inside core/"]
+  events["Event-driven: a bus inside models/"]
   services["Separate services: bot and web as two programs"]
   today -->|"lesson 2 Part 4"| layered
   today -.->|"the other first move, pick one"| slices
-  layered -->|"add ports to core/ when teams arrive"| hex
+  layered -->|"add ports to models/ when teams arrive"| hex
   layered -->|"add a bus when the live dashboard arrives"| events
   hex -->|"events are one more port"| events
-  layered -->|"bot/ and server/ become two containers"| services
-  slices -.->|"can live inside server/ and web/"| layered
+  layered -->|"discord/ and web/ become two containers"| services
+  slices -.->|"can live inside web/"| layered
 ```
 
 The solid arrows are moves that stack: each one keeps what the step before it did.
 
-Layered and vertical slices are the two different first moves, so the class has to pick one of them. But slices can still be used on a small scale: inside `server/routes/` and `web/` it's natural to group by feature.
+Layered and vertical slices are the two different first moves, so the class has to pick one of them. But slices can still be used on a small scale: inside `web/controllers/` and `web/views/` it's natural to group by feature.
 
 Hexagonal and event-driven combine well. A bus is just one more way for the core to talk to the outside.
 
-Separate services only makes sense after layers. Once `bot/` and `server/` talk through one interface, splitting them into two programs means swapping that interface for an HTTP call.
+Separate services only makes sense after layers. Once `discord/` and `web/` talk through one interface, splitting them into two programs means swapping that interface for an HTTP call.
 
 ## My recommendation
 
-Layered now, and hexagonal only around the game core later. Add events and a second container only when a lesson gives us a real reason for them.
+Layered MVC now, and hexagonal only around the game core later. Add events and a second container only when a lesson gives us a real reason for them.
 
 The order I'd do it in:
 
-1. Lesson 2 Part 4: do the layered move as the plan says, with one change. The chat log goes in `core/`, not `server/`, so the bot never has to import `server/`. Split `chat-page.ts` into route files by topic. Add the import-rule test.
+1. Lesson 2 Part 4: do the layered move as the plan says, with MVC names and one change. The chat log goes in `models/`, not the web side, so `discord/` never has to import `web/`. Split `chat-page.ts` into web controllers by topic and the page strings into `web/views/`. Add the import-rule test. Moving the bot's wording out of `game.ts` into Discord views can wait for lesson 3.
 2. Lesson 3, teams: put ports around the game core only. Start with the ones that make tests fast: `Clock` and `Log`, then `GameStore`. Then team scoring and the 30-second timer can be tested in milliseconds, with no Postgres and no real waiting.
-3. Lessons 4 and 5, website and stats: keep plain layers. Pages and stats queries read Postgres directly. Group routes and pages by feature inside `server/` and `web/`, which is the useful part of vertical slices.
-4. Lesson 5 or 6, live leaderboard: add the event bus inside `core/`. The first thing to move onto it is the ✅ and ❌ reactions, because it's small and easy to undo.
+3. Lessons 4 and 5, website and stats: keep plain layers. Pages and stats queries read Postgres directly. Group controllers and views by feature inside `web/`, which is the useful part of vertical slices.
+4. Lesson 5 or 6, live leaderboard: add the event bus inside `models/`. The first thing to move onto it is the ✅ and ❌ reactions, because it's small and easy to undo.
 5. Lesson 6, tournament: split into two containers only if a website restart has really cost us a game by then.
 
 What I would NOT do yet, and why:
@@ -81,7 +81,7 @@ What I would NOT do yet, and why:
 
 ## The proposals
 
-- [01: Layered (core / bot / server / web)](01-layered.md)
+- [01: Layered MVC (models / discord / web)](01-layered.md)
 - [02: Hexagonal (ports and adapters)](02-hexagonal.md)
 - [03: Vertical slices (feature folders)](03-vertical-slices.md)
 - [04: Event-driven modular monolith](04-event-driven.md)
