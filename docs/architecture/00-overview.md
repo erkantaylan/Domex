@@ -1,0 +1,88 @@
+# Ways to organize Language Jungle
+
+## Why now
+
+After two lessons the bot works, but the code is starting to fight back.
+
+All of it sits flat in `src/`: the game rules, the Discord client, voice, the web server, login, the admin API, the pages and the tests, side by side in about twenty files.
+
+`chat-page.ts` is the clearest warning sign. It's 539 lines, and its one `fetch` handler has a complexity of 35. That means one function decides every web route with a long chain of ifs, so it's hard to read on a shared screen and easy to break.
+
+The rest of the roadmap adds teams, a public website, stats, leaderboards and a tournament. If we keep adding to a flat folder, every lesson gets slower than the one before.
+
+So before lesson 3, we pick a shape. Below are five ways to do it, what each costs, and the one I'd pick.
+
+## The five styles side by side
+
+| Style | The idea in one line | Effort to move there | Fit for a class of beginners | Fit for the roadmap | Biggest risk |
+|---|---|---|---|---|---|
+| [Layered](01-layered.md) | Four folders by job (`core/`, `bot/`, `server/`, `web/`) with a test that checks who may import whom. | M | Strong. One question tells you where code goes: rules, Discord, web routes or a page. | Good for every lesson. Teams go in `core/`, pages in `web/`. | `core/` turns into a junk drawer, and the bot-to-web interface keeps growing. |
+| [Hexagonal](02-hexagonal.md) | The game rules sit in the middle and plug into Discord, Postgres and test fakes through small interfaces called ports. | M | Mixed. "Where is a guess saved?" becomes three files instead of one. | Strong for teams and the tournament rules, weak for stats and admin pages. | Ports designed too early get reshaped later, and fakes can pass tests that Postgres would fail. |
+| [Vertical slices](03-vertical-slices.md) | One folder per feature, holding its command, routes, page, queries and tests. | M | Good for showing one feature at a time, confusing when code is copied on purpose. | Good for the website half (login, stats, admin), weak for the game half. | The shared game engine becomes a second big kernel that every slice depends on. |
+| [Event-driven](04-event-driven.md) | The game announces what happened on a bus, and Discord, the database, the log and a live dashboard each listen. | L | Weak at first. You read "emit GuessMade" and then hunt for every listener. | Strong for lessons 5 and 6: live leaderboards and the tournament bracket. | Order and errors get subtle: a guess must be saved before it gets a ✅, and a broken listener fails quietly. |
+| [Separate services](05-separate-services.md) | The bot and the website run as two programs in two containers, sharing Postgres, the clips folder and a private API. | L from today, M once layers exist | Weak. Two programs, a network call, a private key and a shared volume, all at once. | Best for lesson 6: you can redeploy the website mid-tournament without ending a game. | Shared memory is gone, so the chat log, logs and voice controls all need a new home, and the web can be up while the bot is down. |
+
+## What every style has in common
+
+Some work is the same whichever style we pick:
+
+- The big `fetch` handler in `chat-page.ts` gets split into small route files. No style does that for free.
+- `game.ts` already talks to Discord only through callbacks like `table.say` and `react`. Every style keeps that, and it's why the tests can run without Discord.
+- The design rules from `CLAUDE.md` don't change: audio stays as files, every game, round and guess is saved, and roles live in the database.
+- A small test that checks imports turns the folder rules into a red test instead of a code review argument.
+
+## How they fit together
+
+These aren't five rival camps. Most of them build on the first one.
+
+```mermaid
+flowchart TD
+  today["Today: flat src/, one program, one big fetch handler"]
+  layered["Layered: core/, bot/, server/, web/"]
+  slices["Vertical slices: one folder per feature"]
+  hex["Hexagonal: ports around the game core"]
+  events["Event-driven: a bus inside core/"]
+  services["Separate services: bot and web as two programs"]
+  today -->|"lesson 2 Part 4"| layered
+  today -.->|"the other first move, pick one"| slices
+  layered -->|"add ports to core/ when teams arrive"| hex
+  layered -->|"add a bus when the live dashboard arrives"| events
+  hex -->|"events are one more port"| events
+  layered -->|"bot/ and server/ become two containers"| services
+  slices -.->|"can live inside server/ and web/"| layered
+```
+
+The solid arrows are moves that stack: each one keeps what the step before it did.
+
+Layered and vertical slices are the two different first moves, so the class has to pick one of them. But slices can still be used on a small scale: inside `server/routes/` and `web/` it's natural to group by feature.
+
+Hexagonal and event-driven combine well. A bus is just one more way for the core to talk to the outside.
+
+Separate services only makes sense after layers. Once `bot/` and `server/` talk through one interface, splitting them into two programs means swapping that interface for an HTTP call.
+
+## My recommendation
+
+Layered now, and hexagonal only around the game core later. Add events and a second container only when a lesson gives us a real reason for them.
+
+The order I'd do it in:
+
+1. Lesson 2 Part 4: do the layered move as the plan says, with one change. The chat log goes in `core/`, not `server/`, so the bot never has to import `server/`. Split `chat-page.ts` into route files by topic. Add the import-rule test.
+2. Lesson 3, teams: put ports around the game core only. Start with the ones that make tests fast: `Clock` and `Log`, then `GameStore`. Then team scoring and the 30-second timer can be tested in milliseconds, with no Postgres and no real waiting.
+3. Lessons 4 and 5, website and stats: keep plain layers. Pages and stats queries read Postgres directly. Group routes and pages by feature inside `server/` and `web/`, which is the useful part of vertical slices.
+4. Lesson 5 or 6, live leaderboard: add the event bus inside `core/`. The first thing to move onto it is the ✅ and ❌ reactions, because it's small and easy to undo.
+5. Lesson 6, tournament: split into two containers only if a website restart has really cost us a game by then.
+
+What I would NOT do yet, and why:
+
+- No full hexagon across the whole app. Login, admin and stats are mostly reading and writing rows, and a port in front of every query adds files without adding safety.
+- No vertical slices as the main shape. The game engine is shared by normal mode, easy mode and soon teams, so it wouldn't really split, and it would replace the Part 4 plan halfway through the course.
+- No event bus tonight. Right now one game talks to one Discord channel. A bus would make the flow harder to follow on a shared screen, and it would buy almost nothing until something new needs to listen.
+- No second container yet. It removes the shared memory the bot and website lean on today, adds a private API and a key to guard, and gains nothing in speed for about 5 players.
+
+## The proposals
+
+- [01: Layered (core / bot / server / web)](01-layered.md)
+- [02: Hexagonal (ports and adapters)](02-hexagonal.md)
+- [03: Vertical slices (feature folders)](03-vertical-slices.md)
+- [04: Event-driven modular monolith](04-event-driven.md)
+- [05: Separate services: a bot process and a web process](05-separate-services.md)
