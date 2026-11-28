@@ -76,7 +76,7 @@ function checkForClashes(routes: Route[]) {
 export function allRoutes(actions: BotActions, features: Feature[]): Route[] {
   const routes = [
     ...homeRoutes,
-    ...dashboardRoutes,
+    ...dashboardRoutes(features),
     ...adminLoginRoutes,
     ...adminTokenRoutes,
     ...logsRoutes(features),

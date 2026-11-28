@@ -1,7 +1,11 @@
-import type { Route } from "../feature";
-import { dashboardPage, lockedPage, loginPage } from "../../dashboard-page";
+import type { Feature, Route } from "../feature";
 import { adminOf, readAdminSettings } from "./admin-login";
 import { html } from "./respond";
+import { framePage } from "./views/frame";
+import { lockedPage } from "./views/locked";
+import { loginPage } from "./views/login";
+import { logsSection } from "./views/sections/logs";
+import { tokensSection } from "./views/sections/tokens";
 
 // Nothing here loads from elsewhere, so the page can't be framed or send data to another site.
 const PAGE_POLICY =
@@ -11,11 +15,16 @@ function page(body: string, status = 200) {
   return html(body, status, { "cache-control": "no-store", "content-security-policy": PAGE_POLICY });
 }
 
-// One address for three pages: locked when the admin login isn't set up, the login form, or the dashboard.
-async function dashboard(request: Request) {
-  const settings = readAdminSettings();
-  if (!settings.ready) return page(lockedPage, 503);
-  return page((await adminOf(request, false, settings)) ? dashboardPage : loginPage);
-}
+// Every feature's sections first, then the platform's own: tokens and the log.
+export function dashboardRoutes(features: Feature[]): Route[] {
+  const dashboardPage = framePage([...features.flatMap((feature) => feature.sections ?? []), tokensSection, logsSection]);
 
-export const dashboardRoutes: Route[] = [{ method: "GET", path: "/dashboard", who: "anyone", handle: dashboard }];
+  // One address for three pages: locked when the admin login isn't set up, the login form, or the dashboard.
+  async function dashboard(request: Request) {
+    const settings = readAdminSettings();
+    if (!settings.ready) return page(lockedPage, 503);
+    return page((await adminOf(request, false, settings)) ? dashboardPage : loginPage);
+  }
+
+  return [{ method: "GET", path: "/dashboard", who: "anyone", handle: dashboard }];
+}
