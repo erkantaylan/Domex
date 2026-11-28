@@ -2,6 +2,13 @@
   "name": "language-jungle",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p .",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:check": "bun scripts/check-migrations.ts",
+    "check": "bun run typecheck && bun run test && bun run db:check"
+  },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
     "@snazzah/davey": "^0.1.12",
