@@ -1,19 +1,19 @@
+import { secretValues } from "./platform/config";
+
 // Keeps the bot's recent log lines in memory, so the admin can read them on the dashboard.
 // They go away on restart.
 export type LogEntry = { time: number; level: "info" | "error"; text: string };
 
 const MAX_ENTRIES = 500;
 const MAX_TEXT = 4000;
-const SECRET_SETTINGS = ["DISCORD_TOKEN", "DISCORD_CLIENT_SECRET", "ADMIN_PASSWORD", "POSTGRES_PASSWORD", "DATABASE_URL"];
 
 const entries: LogEntry[] = [];
 
 // An error message could quote a setting, so secrets are removed before anything is kept.
 export function redact(text: string) {
   let clean = text;
-  for (const name of SECRET_SETTINGS) {
-    const value = process.env[name];
-    if (value && value.length >= 4) clean = clean.replaceAll(value, "[hidden]");
+  for (const value of secretValues()) {
+    if (value.length >= 4) clean = clean.replaceAll(value, "[hidden]");
   }
   return clean
     .replace(/[A-Za-z0-9_-]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}/g, "[hidden]")

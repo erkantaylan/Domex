@@ -6,6 +6,7 @@ import { dashboardPage, lockedPage, loginPage } from "./dashboard-page";
 import { db } from "./db";
 import { adminTokens, clips, languages } from "./db/schema";
 import { recentLogs } from "./logs";
+import { adminLoginSettings } from "./platform/config";
 import { checkSettings, loadSettings, saveSettings } from "./settings";
 
 // The dashboard's own login: one shared admin from the environment, separate from Discord login.
@@ -39,8 +40,7 @@ export type AdminSettings = {
 };
 
 export function readAdminSettings(): AdminSettings {
-  const username = process.env.ADMIN_USERNAME ?? "";
-  const password = process.env.ADMIN_PASSWORD ?? "";
+  const { username, password } = adminLoginSettings();
   return {
     username,
     password,

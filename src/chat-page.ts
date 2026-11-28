@@ -2,6 +2,7 @@ import type { Message } from "discord.js";
 import allLanguages from "./all-languages.json";
 import { adminOf, handleAdminRequest } from "./admin";
 import { handleAuthRequest } from "./auth";
+import { webHost } from "./platform/config";
 
 type ChatLine = { id: string; channel: string; author: string; text: string; time: number };
 
@@ -435,7 +436,7 @@ const ADMIN_ONLY_PATHS = new Set([
 export function startChatPage(port: number, actions: ChatActions) {
   // The server itself only listens on this computer. A tunnel can publish it.
   const server = Bun.serve({
-    hostname: process.env.HOST ?? "127.0.0.1",
+    hostname: webHost(),
     port,
     // Joining voice can take up to 20 seconds, so don't cut the request off sooner.
     idleTimeout: 30,

@@ -3,6 +3,7 @@ import { and, eq, gt, lte } from "drizzle-orm";
 import { db } from "./db";
 import { sessions } from "./db/schema";
 import { getHistory } from "./history";
+import { playerLoginSettings } from "./platform/config";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const STATE_COOKIE = "lj_login_state";
@@ -22,11 +23,10 @@ export type AuthSettings = {
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 export function readAuthSettings(): AuthSettings {
-  const clientId = process.env.DISCORD_CLIENT_ID ?? "";
-  const clientSecret = process.env.DISCORD_CLIENT_SECRET ?? "";
+  const { clientId, clientSecret, publicUrl: publicUrlText } = playerLoginSettings();
   let publicUrl: URL | null = null;
   try {
-    publicUrl = new URL(process.env.PUBLIC_URL ?? "");
+    publicUrl = new URL(publicUrlText);
   } catch {}
   const web = publicUrl?.protocol === "https:" || publicUrl?.protocol === "http:";
   return {

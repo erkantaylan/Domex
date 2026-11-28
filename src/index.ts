@@ -11,6 +11,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import { runMigrations } from "./db";
+import { botSettings } from "./platform/config";
 import { captureLogs } from "./logs";
 import { closeLeftoverGames, handleEasyPick, handleGuess, isGameRunning, startGame, stopGame } from "./game";
 import { parseEasyButtonId, postEasyRound } from "./easy-buttons";
@@ -19,11 +20,7 @@ import { currentVoiceChannelId, joinVoice, leaveVoice, listVoiceChannels, playFi
 
 captureLogs();
 
-const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID } = process.env;
-
-if (!DISCORD_TOKEN || !DISCORD_CLIENT_ID || !DISCORD_GUILD_ID) {
-  throw new Error("A setting is missing in .env. See .env.example for the list.");
-}
+const bot = botSettings();
 
 // One simple command, just to prove the bot can hear us and answer.
 const commands = [
@@ -49,8 +46,8 @@ await runMigrations();
 await closeLeftoverGames();
 
 // Register on the test server only, so the command appears right away.
-const rest = new REST().setToken(DISCORD_TOKEN);
-await rest.put(Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID), {
+const rest = new REST().setToken(bot.token);
+await rest.put(Routes.applicationGuildCommands(bot.clientId, bot.guildId), {
   body: commands.map((command) => command.toJSON()),
 });
 
@@ -65,7 +62,7 @@ const client = new Client({
 
 client.once(Events.ClientReady, async (ready) => {
   console.log(`Online as ${ready.user.tag}`);
-  const guild = await ready.guilds.fetch(DISCORD_GUILD_ID);
+  const guild = await ready.guilds.fetch(bot.guildId);
 
   startChatPage(3100, {
     // Only the channels where the bot is allowed to write.
@@ -219,4 +216,4 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-await client.login(DISCORD_TOKEN);
+await client.login(bot.token);
