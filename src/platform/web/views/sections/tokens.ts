@@ -2,6 +2,18 @@ import type { DashboardSection } from "../../../feature";
 
 // Making, listing and revoking admin tokens.
 export const tokensSection: DashboardSection = {
+  css: `  #tokenForm { display: flex; gap: 8px; margin-top: 8px; }
+  #tokenName { flex: 1; min-width: 0; }
+  #newToken { margin-top: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  #newToken > div { display: flex; gap: 8px; margin-top: 4px; }
+  #newTokenValue { flex: 1; min-width: 0; }
+  #copyStatus { margin: 8px 0 0; color: var(--accent); font-weight: 600; }
+  #copyStatus:empty, #tokenError:empty { display: none; }
+  #tokenError { margin: 8px 0 0; color: var(--error); }
+  #tokenList { margin-top: 12px; }
+  .token { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .token > div { min-width: 0; overflow-wrap: anywhere; }
+  .token strong { display: block; }`,
   html: `<section id="tokensSection">
   <h2>Tokens</h2>
   <p class="hint">A token lets an agent use the admin API for 7 days: game timings, the log and clips. It can't make tokens, post as the bot or use voice.</p>

@@ -2,6 +2,11 @@ import type { DashboardSection } from "../../../../../platform/feature";
 
 // The game timings form. It loads and saves through /api/admin/settings.
 export const timingsSection: DashboardSection = {
+  css: `  .problem { display: block; color: var(--error); }
+  .problem:empty { display: none; }
+  #note { margin: 0 0 12px; color: var(--muted); }
+  #summary { padding: 12px 0; border-top: 1px solid var(--line); }
+  #status { margin: 8px 0 0; color: var(--accent); font-weight: 600; }`,
   html: `<p id="note">Changes apply from the next game. A game that's already running keeps the settings it started with.</p>
 <p id="loading" role="status">Loading...</p>
 <form id="form" novalidate hidden>

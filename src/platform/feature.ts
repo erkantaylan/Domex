@@ -41,10 +41,12 @@ export type Route = {
   handle: (request: Request, caller: Caller) => Promise<Response> | Response;
 };
 
-// One part of the dashboard: its HTML, heading included, and a small script, still plain strings.
+// One part of the dashboard: its HTML, heading included, its CSS and a small script, still plain strings.
 // The scripts all run in one <script> on the page, so their names must not clash.
+// The CSS goes into the page's one <style> after the shared base, so it should only style this section.
 export type DashboardSection = {
   html: string;
+  css?: string;
   script?: string;
 };
 

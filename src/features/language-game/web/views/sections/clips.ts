@@ -2,6 +2,8 @@ import type { DashboardSection } from "../../../../../platform/feature";
 
 // Uploading a folder of clips, one MP3 at a time, skipping the ones already on the server.
 export const clipsSection: DashboardSection = {
+  css: `  #clipFolder { width: 100%; box-sizing: border-box; margin-top: 8px; }
+  #uploadStatus { margin: 8px 0 0; font-weight: 600; overflow-wrap: anywhere; }`,
   html: `<section id="uploadSection">
   <h2>Upload clips</h2>
   <p class="hint">Pick a folder that has one folder per language, with MP3 files inside. Clips already on the server are skipped, so you can run it again if it stops. Keep this page open while it runs.</p>
