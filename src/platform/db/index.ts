@@ -1,6 +1,6 @@
 import { drizzle } from "drizzle-orm/bun-sql";
 import { migrate } from "drizzle-orm/bun-sql/migrator";
-import { databaseUrl } from "../platform/config";
+import { databaseUrl } from "../config";
 
 export const db = drizzle(databaseUrl());
 

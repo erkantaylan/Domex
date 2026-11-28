@@ -9,13 +9,15 @@ import {
   SlashCommandBuilder,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
+  type Message,
 } from "discord.js";
-import { runMigrations } from "./db";
+import { runMigrations } from "./platform/db";
 import { botSettings } from "./platform/config";
-import { captureLogs } from "./logs";
+import { captureLogs } from "./platform/logs/logs";
 import { closeLeftoverGames, handleEasyPick, handleGuess, isGameRunning, startGame, stopGame } from "./game";
 import { parseEasyButtonId, postEasyRound } from "./easy-buttons";
-import { addMessage, startChatPage } from "./chat-page";
+import { startChatPage } from "./chat-page";
+import { addChatLine } from "./platform/logs/chat-log";
 import { currentVoiceChannelId, joinVoice, leaveVoice, listVoiceChannels, playFile, playRandomClip, stopAudio } from "./voice";
 
 captureLogs();
@@ -111,6 +113,18 @@ client.once(Events.ClientReady, async (ready) => {
   }
   console.log(`History loaded. Channels skipped: ${skipped}`);
 });
+
+// Every message goes into the chat log as plain data, for the testing page.
+function addMessage(message: Message) {
+  const channel = "name" in message.channel && message.channel.name ? message.channel.name : "unknown";
+  addChatLine({
+    id: message.id,
+    channel,
+    author: message.member?.displayName ?? message.author.username,
+    text: message.content || (message.attachments.size ? "[attachment]" : "[no text]"),
+    time: message.createdTimestamp,
+  });
+}
 
 client.on(Events.MessageCreate, (message) => {
   addMessage(message);

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { db } from "./db";
-import { clips, games, guesses, languages, rounds } from "./db/schema";
+import { db } from "./platform/db";
+import { clips, games, guesses, languages, rounds } from "./features/language-game/models/schema";
 import { DEFAULT_SETTINGS, settingsForNewGame, type GameSettings } from "./settings";
 
 const ROUNDS_PER_GAME = 3;

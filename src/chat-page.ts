@@ -1,34 +1,8 @@
-import type { Message } from "discord.js";
 import allLanguages from "./all-languages.json";
 import { adminOf, handleAdminRequest } from "./admin";
 import { handleAuthRequest } from "./auth";
 import { webHost } from "./platform/config";
-
-type ChatLine = { id: string; channel: string; author: string; text: string; time: number };
-
-// Kept in memory only, so the list starts again each time the bot restarts.
-const MAX_LINES = 1000;
-const lines = new Map<string, ChatLine>();
-
-export function addMessage(message: Message) {
-  const channel = "name" in message.channel && message.channel.name ? message.channel.name : "unknown";
-  lines.set(message.id, {
-    id: message.id,
-    channel,
-    author: message.member?.displayName ?? message.author.username,
-    text: message.content || (message.attachments.size ? "[attachment]" : "[no text]"),
-    time: message.createdTimestamp,
-  });
-  while (lines.size > MAX_LINES) {
-    const oldest = sortedLines()[0];
-    if (!oldest) break;
-    lines.delete(oldest.id);
-  }
-}
-
-function sortedLines() {
-  return [...lines.values()].sort((a, b) => a.time - b.time);
-}
+import { chatLines } from "./platform/logs/chat-log";
 
 const styles = `<style>
   :root { color-scheme: light dark; --bg: #f6f6f4; --text: #1d1d1b; --muted: #6b6b66; --line: #ddddd8; --accent: #2f7d4f; }
@@ -530,7 +504,7 @@ export function startChatPage(port: number, actions: ChatActions) {
       // the game keeps those hidden, so this list comes from the data file and not the database.
       if (pathname === "/api/languages" && request.method === "GET") return Response.json(allLanguages);
       if (pathname === "/api/channels") return Response.json(await actions.listChannels());
-      if (pathname === "/api/messages") return Response.json(sortedLines());
+      if (pathname === "/api/messages") return Response.json(chatLines());
       if (pathname === "/") return new Response(homePage, { headers: { "content-type": "text/html; charset=utf-8" } });
       return new Response("Not found", { status: 404 });
     },

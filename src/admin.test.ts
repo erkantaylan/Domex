@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { handleAdminRequest, type AdminSettings } from "./admin";
 import { startChatPage } from "./chat-page";
-import { db, runMigrations } from "./db";
-import { gameSettings, sessions } from "./db/schema";
+import { db, runMigrations } from "./platform/db";
+import { gameSettings } from "./features/language-game/models/schema";
+import { sessions } from "./platform/db/schema";
 import { checkSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "./settings";
 
 // Goes through the real server, so the same-origin check is part of what's tested. Discord is faked.

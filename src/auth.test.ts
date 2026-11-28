@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { eq, inArray, like } from "drizzle-orm";
 import { handleAuthRequest, type AuthSettings, type Fetcher } from "./auth";
 import { startChatPage } from "./chat-page";
-import { db, runMigrations } from "./db";
-import { clips, games, guesses, languages, rounds, sessions } from "./db/schema";
+import { db, runMigrations } from "./platform/db";
+import { clips, games, guesses, languages, rounds } from "./features/language-game/models/schema";
+import { sessions } from "./platform/db/schema";
 
 // Real database, Discord faked. Games reuse existing clips: a made-up clip in the table
 // could be picked by a real game running on the bot at the same moment.

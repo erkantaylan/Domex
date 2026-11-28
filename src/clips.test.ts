@@ -3,8 +3,8 @@ import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
 import { startChatPage, type ChatActions } from "./chat-page";
 import { checkClipNames, looksLikeMp3 } from "./clips";
-import { db, runMigrations } from "./db";
-import { clips, languages } from "./db/schema";
+import { db, runMigrations } from "./platform/db";
+import { clips, languages } from "./features/language-game/models/schema";
 
 const LANGUAGE = "Zz Upload Test";
 const mp3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]);

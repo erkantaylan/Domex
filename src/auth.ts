@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
-import { db } from "./db";
-import { sessions } from "./db/schema";
+import { db } from "./platform/db";
+import { sessions } from "./platform/db/schema";
 import { getHistory } from "./history";
 import { playerLoginSettings } from "./platform/config";
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { startChatPage, type ChatActions } from "./chat-page";
-import { addLog, recentLogs } from "./logs";
+import { addLog, recentLogs } from "./platform/logs/logs";
 
 // The chat and voice controls are for the admin only, with Discord swapped out here.
 const calls: string[] = [];

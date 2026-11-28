@@ -3,9 +3,10 @@ import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
 import { readAuthSettings, readCookie } from "./auth";
 import { checkClipNames, listClipPaths, looksLikeMp3, MAX_CLIP_BYTES, saveClip } from "./clips";
 import { dashboardPage, lockedPage, loginPage } from "./dashboard-page";
-import { db } from "./db";
-import { adminTokens, clips, languages } from "./db/schema";
-import { recentLogs } from "./logs";
+import { db } from "./platform/db";
+import { clips, languages } from "./features/language-game/models/schema";
+import { adminTokens } from "./platform/db/schema";
+import { recentLogs } from "./platform/logs/logs";
 import { adminLoginSettings } from "./platform/config";
 import { checkSettings, loadSettings, saveSettings } from "./settings";
 

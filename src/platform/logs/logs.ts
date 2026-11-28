@@ -1,4 +1,4 @@
-import { secretValues } from "./platform/config";
+import { secretValues } from "../config";
 
 // Keeps the bot's recent log lines in memory, so the admin can read them on the dashboard.
 // They go away on restart.

@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeAll, expect, setSystemTime, test } from "bun
 import { createHash, randomBytes } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { startChatPage } from "./chat-page";
-import { db, runMigrations } from "./db";
-import { adminTokens } from "./db/schema";
-import { addLog, captureLogs, recentLogs } from "./logs";
+import { db, runMigrations } from "./platform/db";
+import { adminTokens } from "./platform/db/schema";
+import { addLog, captureLogs, recentLogs } from "./platform/logs/logs";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "./settings";
 
 // Goes through the real server, like admin.test.ts, so the same-page check is part of what's tested.

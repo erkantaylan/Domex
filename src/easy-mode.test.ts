@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { db, runMigrations } from "./db";
-import { clips, games, guesses, languages, rounds } from "./db/schema";
+import { db, runMigrations } from "./platform/db";
+import { clips, games, guesses, languages, rounds } from "./features/language-game/models/schema";
 import {
   NOT_A_PLAYER,
   handleEasyPick,

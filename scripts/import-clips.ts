@@ -3,8 +3,8 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { count, eq } from "drizzle-orm";
-import { clips, languages } from "../src/db/schema";
-import { db, runMigrations } from "../src/db";
+import { clips, languages } from "../src/features/language-game/models/schema";
+import { db, runMigrations } from "../src/platform/db";
 
 await runMigrations();
 

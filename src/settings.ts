@@ -1,5 +1,5 @@
-import { db } from "./db";
-import { gameSettings } from "./db/schema";
+import { db } from "./platform/db";
+import { gameSettings } from "./features/language-game/models/schema";
 
 export type GameSettings = {
   countdownSeconds: number;
