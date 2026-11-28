@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { startChatPage, type ChatActions } from "./chat-page";
+import { startChatPage } from "./chat-page";
+import type { BotActions } from "./platform/bot-actions";
 import { addLog, recentLogs } from "./platform/logs/logs";
 
 // The chat and voice controls are for the admin only, with Discord swapped out here.
 const calls: string[] = [];
-const actions: ChatActions = {
+const actions: BotActions = {
   listChannels: async () => [{ id: "c1", name: "general" }],
   send: async () => void calls.push("send"),
   listVoiceChannels: async () => [{ id: "v1", name: "voice" }],

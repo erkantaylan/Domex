@@ -26,7 +26,6 @@ const LEGACY = new Set([
   "game.test.ts",
   "game.ts",
   "history.ts",
-  "index.ts",
   "settings.ts",
   "testing-page.test.ts",
   "voice.ts",

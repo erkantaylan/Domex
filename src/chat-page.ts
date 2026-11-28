@@ -3,6 +3,7 @@ import { adminOf, handleAdminRequest } from "./admin";
 import { handleAuthRequest } from "./auth";
 import { webHost } from "./platform/config";
 import { chatLines } from "./platform/logs/chat-log";
+import type { BotActions } from "./platform/bot-actions";
 
 const styles = `<style>
   :root { color-scheme: light dark; --bg: #f6f6f4; --text: #1d1d1b; --muted: #6b6b66; --line: #ddddd8; --accent: #2f7d4f; }
@@ -374,16 +375,6 @@ ${styles}
 </script>
 </html>`;
 
-export type ChatActions = {
-  listChannels: () => Promise<{ id: string; name: string }[]>;
-  send: (channelId: string, text: string) => Promise<void>;
-  listVoiceChannels: () => Promise<{ id: string; name: string }[]>;
-  currentVoiceChannelId: () => string | null;
-  joinVoice: (channelId: string) => Promise<void>;
-  leaveVoice: () => void;
-  playClip: () => Promise<void>;
-};
-
 // Other websites open in a browser can try to post here too, so anything that
 // changes something must come from our own page, whichever address it's on.
 function isFromOurPage(request: Request) {
@@ -407,7 +398,7 @@ const ADMIN_ONLY_PATHS = new Set([
   "/api/messages",
 ]);
 
-export function startChatPage(port: number, actions: ChatActions) {
+export function startChatPage(port: number, actions: BotActions) {
   // The server itself only listens on this computer. A tunnel can publish it.
   const server = Bun.serve({
     hostname: webHost(),

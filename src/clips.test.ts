@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
-import { startChatPage, type ChatActions } from "./chat-page";
+import { startChatPage } from "./chat-page";
+import type { BotActions } from "./platform/bot-actions";
 import { checkClipNames, looksLikeMp3 } from "./clips";
 import { db, runMigrations } from "./platform/db";
 import { clips, languages } from "./features/language-game/models/schema";
 
 const LANGUAGE = "Zz Upload Test";
 const mp3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]);
-const actions = {} as ChatActions;
+const actions = {} as BotActions;
 const saved = { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD };
 let server: ReturnType<typeof startChatPage>;
 let base = "";
