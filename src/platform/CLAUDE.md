@@ -1,0 +1,27 @@
+# platform/
+
+The building the features live in. It owns the Discord client and command registry, the one voice connection, the web server with its route table, admin and player login, admin tokens, the database connection and migrations, and the logs. It knows no game rules.
+
+## Imports
+
+- `platform/` never imports `features/`. It only talks to a feature through the card the feature hands `main.ts` (`feature.ts` has the types: `Feature`, `Command`, `Button`, `Route`, `DashboardSection`).
+- Features may import from here. A feature's `models/` may only use `platform/db` and `platform/logs`.
+- `src/imports.test.ts` checks all of this.
+
+## Tests
+
+Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test.ts`. Many need Postgres, so run `bun run db:up` first, then `bun run check` (typecheck, tests, migration check).
+
+## How to add
+
+- A platform route: add it to the list in `allRoutes` in `web/server.ts`. Each route has a `method` (`GET`, `POST` or `ANY`), an exact `path` and a `who` (`anyone`, `player`, `admin`, `admin-or-token`). The server checks `who` before `handle` runs, so the handler doesn't check again.
+- A platform dashboard section: a `DashboardSection` in `web/views/sections/`, added in `web/dashboard.ts`. It has `html`, `css` and `script` strings. All scripts share one `<script>`, so names must not clash. Section CSS should only style that section; shared looks stay in `web/views/frame.ts`.
+- A table that belongs to the whole bot: `db/schema.ts`, then `bunx drizzle-kit generate` and `bun run db:check`.
+
+## Gotchas
+
+- Startup order in `main.ts`: the registry checks for clashing commands and button prefixes first, then migrations, then each feature's `onStart`, then commands are registered, the bot logs in, and the web server starts once Discord is ready. Moving `onStart` before migrations, or after login, can mark a fresh game as failed.
+- Voice has one owner at a time. A feature calls `claimVoice(guildId, name)` in `voice/owner.ts` and must call the release function when it's done, even when it fails. The testing page's voice buttons refuse while anyone holds voice.
+- `drizzle.config.ts` lists the schema files: `platform/db/schema.ts` and `features/*/models/schema.ts`. A schema file outside that list makes drizzle think its tables should be dropped. Run `bun run db:check` after any schema change.
+- Two places still know game things: the home page (`web/views/home.ts`) calls the game's routes by name, and the testing page's random clip in `voice/voice.ts` reads the clips folder, `assets/`. That's a known leftover, not a pattern to copy.
+- Never log secrets: `logs/logs.ts` redacts settings, but don't rely on it.

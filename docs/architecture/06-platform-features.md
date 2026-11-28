@@ -1,5 +1,7 @@
 # Platform + features (Layered MVC inside each feature)
 
+**Status: built.** All seven steps below are done in the code, and so is 01's step 11 (the wording out of `game.ts`). What's left is trying it on the test server and deploying to Coolify, which the teacher does. "What was built differently" near the end lists where the code went its own way.
+
 The bot becomes a shared platform that knows no game rules, with each feature, starting with the language game and `/ping`, plugged into it as its own folder with its own small Layered MVC.
 
 ## The idea in plain words
@@ -50,7 +52,7 @@ type Feature = {
   buttons?: { prefix: string; run: (interaction: ButtonInteraction<"cached">) => Promise<void> }[];
   onMessage?: (message: Message) => void; // having one means "I want chat messages"
   routes?: Route[];                      // { method, path, who: "anyone" | "player" | "admin" | "admin-or-token", handle }
-  sections?: DashboardSection[];         // a title, some HTML and a small script, still strings
+  sections?: DashboardSection[];         // some HTML, its CSS and a small script, still strings
   onStart?: () => Promise<void>;         // runs after migrations, before login
 };
 ```
@@ -117,11 +119,12 @@ src/
       models/
         schema.ts               from db/schema.ts: languages, clips, games, rounds, guesses, game_settings
         game.ts, settings.ts, clips.ts, history.ts, all-languages.json
-        game.test.ts, easy-mode.test.ts
+      game.test.ts, easy-mode.test.ts   built: here, not in models/, since they check the wording through discord/views
       discord/
         controllers/game-command.ts   from index.ts: handleGameCommand, builds the GameTable, claims voice
         controllers/guesses.ts, controllers/easy-buttons.ts   from index.ts: the handleGuess call and handleEasyButton
         views/easy-round.ts           from easy-buttons.ts
+        views/game-messages.ts        built: 01's step 11, every word the game says
       web/
         controllers/settings.ts, controllers/clips.ts   from admin.ts: /api/admin/settings and /api/admin/clips
         controllers/history.ts        from auth.ts: /api/history, using the platform's player login
@@ -153,10 +156,12 @@ sequenceDiagram
   G->>G: round open here, normalise and compare, close the round, add a point
   G->>DB: insert the guess, correct is true
   DB-->>G: saved
-  G-)V: react callback, a right guess
-  V-)D: message.react ✅
-  G->>V: table.say, the player got it, it was Tagalog
-  V->>D: channel.send with no pings
+  G-)C: react callback, a right guess
+  C->>V: which emoji for a right guess
+  C-)D: message.react ✅
+  G->>C: table.tell, a guess-right event with the player and Tagalog
+  C->>V: gameMessage turns the event into a sentence
+  C->>D: channel.send with no pings
   D-->>P: sees ✅ and the announcement
 ```
 
@@ -180,7 +185,7 @@ From the controller on, this is exactly 01. The new part is the top: the registr
 - The platform still shows game things. The home page at `/` lists languages and "My games", which are the game's. Until the home page is also built from parts, the platform's view knows the game's routes by name.
 - The schema is in several files, so drizzle needs a list in its config, and a mistake there can generate a migration that drops tables. Checking that `drizzle-kit generate` makes nothing new is part of every schema move.
 - Startup order matters: migrations, then each feature's `onStart`, then the web server and login. Getting it wrong could mark a brand-new game as failed.
-- Everything 01 costs still applies inside the game: `game.ts` writes Discord text and emoji until the wording moves into views, and tests still need a real Postgres.
+- Everything 01 costs still applies inside the game: tests still need a real Postgres. (`game.ts` no longer writes Discord text: the wording moved into views.)
 - It's still one process. If the bot crashes, the website goes down too, and in-memory data is lost on every deploy.
 
 ## Fit with the roadmap
@@ -208,7 +213,17 @@ Each step ends with `bun test` passing and a commit.
 6. Add `src/imports.test.ts`. Prove it works by adding a bad import from `features/ping` into `features/language-game`, watching it go red, then removing it.
 7. Point the Dockerfile `CMD` at `src/main.ts` and delete the one-line `index.ts`. Deploy to Coolify and play a quick game on the real server.
 
-Total effort: **L**, at the low end. It's about one and a half lessons: 01's work, plus the registry, the voice owner rule, the sections and the schema split. No step changes what players see. Moving the bot's wording out of `game.ts`, step 11 in 01, can still wait for lesson 3.
+Total effort: **L**, at the low end. It's about one and a half lessons: 01's work, plus the registry, the voice owner rule, the sections and the schema split. No step changes what players see. Moving the bot's wording out of `game.ts`, step 11 in 01, was done as well.
+
+## What was built differently
+
+- Checks first: `main.ts` builds the registry before anything else, so two features with the same command or button prefix stop the bot before migrations run, not after.
+- Routes can use the method `ANY`, which answers every method that has no route of its own on that path. The home page uses it.
+- The card has a `stats` slot: numbers a feature adds to the dashboard's log answer. The game uses it for the clip count, so the platform's log section doesn't query the game's tables.
+- A `DashboardSection` has no title field: its heading is part of its HTML. It has a `css` field instead, so each section brings its own styles and the frame keeps only the shared ones. The frame has its own error line for a failed logout.
+- When another feature holds voice, `/game start` answers "I'm busy in voice right now. Try again in a moment." Only the game uses voice today, so players can't see it yet.
+- Step 11 from 01 went this way: `game.ts` calls `table.tell(event)` with what happened, returns a `PickResult` for easy picks and calls `react(correct)`. `discord/views/game-messages.ts` turns those into the same words as before. The whole-game tests moved from `models/` to the feature folder, because they check the words through the views and `models/` may not import `discord/`.
+- Step 7's deploy is left to the teacher. The code side is done: the Dockerfile starts `src/main.ts`, and `src/index.ts` is gone.
 
 ## When I'd pick it
 
@@ -216,5 +231,5 @@ The teacher picked it, and I agree with the reason. The bot is going to do more 
 
 ## Open questions
 
-- Not yet confirmed: features adding their own web parts, routes and dashboard sections. It's the proposal above, but the teacher hasn't confirmed it. The fallback is that the platform owns every page and features only offer data.
+- Settled: features add their own web parts, routes and dashboard sections. The teacher confirmed it, and the game does it today.
 - Not yet confirmed: voice tracking's privacy choices. How people are told, whether there's an opt-out command, and how long sessions are kept before they're deleted.

@@ -5,9 +5,11 @@ A Discord game: the bot plays a voice clip in a voice channel, and players guess
 ## Where things stand
 
 - Live on the server: `/game start` plays a game in voice, in normal mode (type the language, the bot reacts ✅ or ❌) or easy mode (`difficulty:easy`, 5 buttons). All clips are imported. The dashboard has the admin login, game timings, clip upload, the log and admin tokens.
-- Lesson 2 plan (`docs/lessons/lesson-02-plan.md`): Parts 1–3 are done. Part 4 has been replaced by the refactor below.
-- Current work: refactor `src/` into a platform with features plugged in, following `docs/architecture/06-platform-features.md` step by step. Only two features get built: `language-game` and `ping`. Voice-time tracking is just the example future feature; don't build it. Nothing changes for players, and the tests pass after every step.
-- The other proposals in `docs/architecture/` (01–05) are background. 06 builds on 01, Layered MVC.
+- Lesson 2 plan (`docs/lessons/lesson-02-plan.md`): Parts 1–3 are done. Part 4 was replaced by the refactor to platform + features (`docs/architecture/06-platform-features.md`), which is done. Nothing changed for players.
+- How the code is laid out: `src/main.ts` starts the bot and lists the features. `src/platform/` is the shared part: Discord client and registry, voice with one owner, web server and logins, database, logs. `src/features/language-game/` and `src/features/ping/` plug in through a card in their `index.ts`, and inside the game it's Layered MVC: `models/`, `discord/`, `web/`. Each folder has a short `CLAUDE.md` with its rules; `src/imports.test.ts` checks who may import whom.
+- Checks: run `bun run db:up` first (the tests need Postgres), then `bun run check`: typecheck, tests, and a check that the schema needs no new migration.
+- Still to do by hand: try `/ping`, one normal and one easy game, and each dashboard section on the test server, then deploy to Coolify (the Dockerfile now starts `src/main.ts`) and play a quick game on the real server.
+- Voice-time tracking is only the example future feature in 06; don't build it until the class asks. The other proposals, in `docs/architecture/archive/` (01–05), are background. 06 builds on 01, Layered MVC.
 
 ## Stack
 
