@@ -9,11 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-// Files still in the old flat layout. They may import anything while the move is under way.
-// Every step of the move should make this list shorter, until it's gone.
-const LEGACY = new Set<string>([]);
-
-// Files allowed at the top of src/ besides the legacy ones.
+// The only files allowed at the top of src/.
 const TOP_LEVEL = new Set(["main.ts", "index.ts", "imports.test.ts"]);
 
 const SRC = import.meta.dir;
@@ -70,7 +66,7 @@ function brokenRule(file: string, target: string, isPath: boolean): string | nul
     }
   }
 
-  if (from.area === "other" && to.area === "feature" && !LEGACY.has(file)) {
+  if (from.area === "other" && to.area === "feature") {
     if (file !== "main.ts") return "only main.ts plugs in features";
     if (target !== `features/${to.name}/index.ts`) return "main.ts plugs in a feature only through its index.ts";
   }
@@ -90,7 +86,7 @@ function specifiersOf(code: string) {
   return found;
 }
 
-// Turns "./db" in src/admin.ts into "db/index.ts", the way the bundler finds it.
+// Turns "../db" in src/platform/web/server.ts into "platform/db/index.ts", the way the bundler finds it.
 function resolveInSrc(file: string, specifier: string) {
   const base = resolve(SRC, dirname(file), specifier);
   const candidates = [base, `${base}.ts`, join(base, "index.ts")];
@@ -101,15 +97,9 @@ function resolveInSrc(file: string, specifier: string) {
 const files = [...new Bun.Glob("**/*.ts").scanSync(SRC)].sort();
 
 describe("import rules", () => {
-  test("every file is in platform/, features/, or the legacy list", () => {
-    const strays = files.filter(
-      (file) => !file.startsWith("platform/") && !file.startsWith("features/") && !TOP_LEVEL.has(file) && !LEGACY.has(file),
-    );
+  test("every file is in platform/, features/, or one of the few at the top", () => {
+    const strays = files.filter((file) => !file.startsWith("platform/") && !file.startsWith("features/") && !TOP_LEVEL.has(file));
     expect(strays).toEqual([]);
-  });
-
-  test("the legacy list names only files that still exist", () => {
-    expect([...LEGACY].filter((file) => !files.includes(file))).toEqual([]);
   });
 
   test("the import reader finds every import Bun finds", () => {
