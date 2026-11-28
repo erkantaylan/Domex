@@ -1,8 +1,8 @@
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import { db } from "./platform/db";
-import { clips, languages } from "./features/language-game/models/schema";
+import { db } from "../../../platform/db";
+import { clips, languages } from "./schema";
 
 export const MAX_CLIP_BYTES = 50 * 1024 * 1024;
 

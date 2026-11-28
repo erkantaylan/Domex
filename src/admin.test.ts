@@ -6,7 +6,7 @@ import { startChatPage } from "./chat-page";
 import { db, runMigrations } from "./platform/db";
 import { gameSettings } from "./features/language-game/models/schema";
 import { sessions } from "./platform/db/schema";
-import { checkSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "./settings";
+import { checkSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "./features/language-game/models/settings";
 
 // Goes through the real server, so the same-origin check is part of what's tested. Discord is faked.
 const USERNAME = "test-admin-name";

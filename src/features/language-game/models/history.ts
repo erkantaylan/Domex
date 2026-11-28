@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
-import { db } from "./platform/db";
-import { clips, games, guesses, languages, rounds } from "./features/language-game/models/schema";
+import { db } from "../../../platform/db";
+import { clips, games, guesses, languages, rounds } from "./schema";
 
 // The games this player has at least one guess in, newest first, with only their own guesses.
 // Running games stay out: the language of a round in play is the answer.

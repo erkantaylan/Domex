@@ -19,16 +19,8 @@ const LEGACY = new Set([
   "auth.ts",
   "chat-page.ts",
   "clips.test.ts",
-  "clips.ts",
   "dashboard-page.ts",
-  "easy-buttons.ts",
-  "easy-mode.test.ts",
-  "game.test.ts",
-  "game.ts",
-  "history.ts",
-  "settings.ts",
   "testing-page.test.ts",
-  "voice.ts",
 ]);
 
 // Files allowed at the top of src/ besides the legacy ones.

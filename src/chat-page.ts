@@ -1,4 +1,4 @@
-import allLanguages from "./all-languages.json";
+import allLanguages from "./features/language-game/models/all-languages.json";
 import { adminOf, handleAdminRequest } from "./admin";
 import { handleAuthRequest } from "./auth";
 import { webHost } from "./platform/config";

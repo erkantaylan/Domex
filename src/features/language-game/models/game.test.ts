@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { db, runMigrations } from "./platform/db";
-import { clips, gameSettings, games, guesses, languages, rounds } from "./features/language-game/models/schema";
+import { db, runMigrations } from "../../../platform/db";
+import { clips, gameSettings, games, guesses, languages, rounds } from "./schema";
 import { handleGuess, isGameRunning, normalise, startGame, stopGame, type GameTable } from "./game";
 import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./settings";
 

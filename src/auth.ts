@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
 import { db } from "./platform/db";
 import { sessions } from "./platform/db/schema";
-import { getHistory } from "./history";
+import { getHistory } from "./features/language-game/models/history";
 import { playerLoginSettings } from "./platform/config";
 
 const DISCORD_API = "https://discord.com/api/v10";

@@ -1,14 +1,14 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
 import { readAuthSettings, readCookie } from "./auth";
-import { checkClipNames, listClipPaths, looksLikeMp3, MAX_CLIP_BYTES, saveClip } from "./clips";
+import { checkClipNames, listClipPaths, looksLikeMp3, MAX_CLIP_BYTES, saveClip } from "./features/language-game/models/clips";
 import { dashboardPage, lockedPage, loginPage } from "./dashboard-page";
 import { db } from "./platform/db";
 import { clips, languages } from "./features/language-game/models/schema";
 import { adminTokens } from "./platform/db/schema";
 import { recentLogs } from "./platform/logs/logs";
 import { adminLoginSettings } from "./platform/config";
-import { checkSettings, loadSettings, saveSettings } from "./settings";
+import { checkSettings, loadSettings, saveSettings } from "./features/language-game/models/settings";
 
 // The dashboard's own login: one shared admin from the environment, separate from Discord login.
 // A Discord session is never looked at here, so it can't grant admin.

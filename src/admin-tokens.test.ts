@@ -5,7 +5,7 @@ import { startChatPage } from "./chat-page";
 import { db, runMigrations } from "./platform/db";
 import { adminTokens } from "./platform/db/schema";
 import { addLog, captureLogs, recentLogs } from "./platform/logs/logs";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "./settings";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "./features/language-game/models/settings";
 
 // Goes through the real server, like admin.test.ts, so the same-page check is part of what's tested.
 const USERNAME = "test-token-admin";

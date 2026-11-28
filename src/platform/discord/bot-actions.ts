@@ -1,10 +1,16 @@
 // The real BotActions, done with discord.js on the bot's one server.
 import type { Guild } from "discord.js";
 import type { BotActions } from "../bot-actions";
-import { currentVoiceChannelId, joinVoice, leaveVoice, listVoiceChannels, playRandomClip } from "../../voice";
+import { currentVoiceChannelId, joinVoice, leaveVoice, listVoiceChannels, playRandomClip } from "../voice/voice";
+import { voiceOwner } from "../voice/owner";
 
-// `voiceBusy` says whether something else is using voice right now.
-export function discordBotActions(guild: Guild, voiceBusy: () => boolean): BotActions {
+export function discordBotActions(guild: Guild): BotActions {
+  // The page's voice buttons do nothing while a feature holds voice, like a game, so they can't break it.
+  function checkVoiceFree() {
+    const owner = voiceOwner(guild.id);
+    if (owner) throw new Error(`Voice is in use by ${owner}`);
+  }
+
   return {
     // Only the channels where the bot is allowed to write.
     async listChannels() {
@@ -24,16 +30,15 @@ export function discordBotActions(guild: Guild, voiceBusy: () => boolean): BotAc
     },
     listVoiceChannels: () => listVoiceChannels(guild),
     currentVoiceChannelId: () => currentVoiceChannelId(guild),
-    // The page's voice buttons do nothing during a game, so they can't break it.
     joinVoice: async (channelId) => {
-      if (voiceBusy()) throw new Error("A game is running");
+      checkVoiceFree();
       await joinVoice(guild, channelId);
     },
     leaveVoice: () => {
-      if (!voiceBusy()) leaveVoice(guild);
+      if (!voiceOwner(guild.id)) leaveVoice(guild);
     },
     playClip: async () => {
-      if (voiceBusy()) throw new Error("A game is running");
+      checkVoiceFree();
       await playRandomClip(guild);
     },
   };
