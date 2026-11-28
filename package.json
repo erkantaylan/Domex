@@ -5,6 +5,7 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit -p .",
+    "check:imports": "bun test src/imports.test.ts",
     "db:up": "docker compose up -d --wait postgres",
     "db:check": "bun scripts/check-migrations.ts",
     "check": "bun run typecheck && bun run test && bun run db:check"
