@@ -5,12 +5,13 @@
 //   or platform/discord, platform/voice and platform/web.
 // - Inside a feature, discord/ and web/ don't import each other.
 // - main.ts is the only file that plugs features in, and only through each feature's index.ts.
+//   Nothing imports main.ts: it is where the bot starts.
 import { describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 // The only files allowed at the top of src/.
-const TOP_LEVEL = new Set(["main.ts", "index.ts", "imports.test.ts"]);
+const TOP_LEVEL = new Set(["main.ts", "imports.test.ts"]);
 
 const SRC = import.meta.dir;
 
@@ -37,7 +38,7 @@ const isPackage = (target: string, name: string) => target === name || target.st
 function brokenRule(file: string, target: string, isPath: boolean): string | null {
   const from = placeOf(file);
 
-  if (isPath && target === "main.ts" && file !== "index.ts") return "only index.ts may import main.ts";
+  if (isPath && target === "main.ts") return "nothing imports main.ts: it is where the bot starts";
 
   if (from.area === "feature" && from.part === "models") {
     if (!isPath && DISCORD_PACKAGES.some((name) => isPackage(target, name))) {
@@ -152,7 +153,6 @@ describe("import rules", () => {
       ["features/language-game/index.ts", "features/language-game/web/controllers/clips.ts", true],
       ["main.ts", "features/ping/index.ts", true],
       ["main.ts", "platform/db/index.ts", true],
-      ["index.ts", "main.ts", true],
     ];
     for (const [file, target, isPath] of cases) expect(brokenRule(file, target, isPath)).toBeNull();
   });

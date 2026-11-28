@@ -21,4 +21,4 @@ RUN mkdir -p assets && chown bun:bun assets
 USER bun
 
 # Importing is safe to repeat: it creates missing tables and skips clips it already knows.
-CMD ["sh", "-c", "bun run scripts/import-clips.ts && exec bun run src/index.ts"]
+CMD ["sh", "-c", "bun run scripts/import-clips.ts && exec bun run src/main.ts"]

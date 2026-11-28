@@ -6,4 +6,4 @@ node_modules
 assets
 docker-compose*.yml
 Dockerfile
-*.test.ts
+**/*.test.ts
