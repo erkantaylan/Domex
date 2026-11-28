@@ -4,7 +4,7 @@ import type { Route } from "../feature";
 import { db } from "../db";
 import { adminTokens } from "../db/schema";
 import { readBody } from "./read-body";
-import { methodNotAllowed, privateJson } from "./respond";
+import { done, methodNotAllowed, privateJson } from "./respond";
 
 // Admin tokens let an agent use the routes marked "admin-or-token" for 7 days. Only the
 // password login can make or revoke them: these routes are "admin".
@@ -76,7 +76,7 @@ async function revokeToken(request: Request) {
     .returning({ name: adminTokens.name });
   if (!row) return privateJson({ error: "No such token, or it's already revoked." }, 404);
   console.log(`The admin revoked the token named "${row.name}".`);
-  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  return done();
 }
 
 export const adminTokenRoutes: Route[] = [

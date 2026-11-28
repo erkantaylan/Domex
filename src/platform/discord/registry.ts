@@ -4,8 +4,6 @@ import { Events, REST, Routes, type Client, type Interaction, type Message } fro
 import type { Button, Command, Feature } from "../feature";
 import { addChatLine } from "../logs/chat-log";
 
-export type Registry = ReturnType<typeof createRegistry>;
-
 // The part of a button's customId before the first colon: "easy:12:3" belongs to "easy".
 export function buttonPrefix(customId: string) {
   const colon = customId.indexOf(":");

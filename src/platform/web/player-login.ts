@@ -4,7 +4,7 @@ import type { Player, Route } from "../feature";
 import { playerLoginSettings } from "../config";
 import { db } from "../db";
 import { sessions } from "../db/schema";
-import { html, privateJson, redirect } from "./respond";
+import { done, html, privateJson, redirect } from "./respond";
 
 // Players log in with Discord. The platform keeps who they are; features ask through the "player" who.
 const DISCORD_API = "https://discord.com/api/v10";
@@ -156,9 +156,7 @@ async function callback(request: Request, settings: AuthSettings, fetcher: Fetch
 async function logout(request: Request, settings: AuthSettings) {
   const sessionId = readCookie(request, SESSION_COOKIE);
   if (sessionId) await db.delete(sessions).where(eq(sessions.idHash, hashOf(sessionId)));
-  const headers = new Headers({ "cache-control": "no-store" });
-  headers.append("set-cookie", cookie(SESSION_COOKIE, "", 0, "/", settings.secure));
-  return new Response(null, { status: 204, headers });
+  return done([cookie(SESSION_COOKIE, "", 0, "/", settings.secure)]);
 }
 
 // The player behind the request's session cookie, or null.

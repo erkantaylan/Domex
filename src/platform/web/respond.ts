@@ -21,6 +21,13 @@ export function redirect(location: string, cookies: string[] = []) {
   return new Response(null, { status: 302, headers });
 }
 
+// Done, with nothing to send back and nothing to keep in a cache. Sets any cookies on the way.
+export function done(cookies: string[] = []) {
+  const headers = new Headers({ "cache-control": "no-store" });
+  for (const value of cookies) headers.append("set-cookie", value);
+  return new Response(null, { status: 204, headers });
+}
+
 export function notFound() {
   return new Response("Not found", { status: 404 });
 }

@@ -319,12 +319,17 @@ async function playRound(
   } else if (outcome === "timeout") await table.tell({ type: "time-up", language: clip.language });
 }
 
+// Only an error's message goes in the log, never the rest of what it carries.
+function reasonOf(error: unknown) {
+  return error instanceof Error ? error.message : "unknown error";
+}
+
 // Queues an edit of the round's message. A failed edit is only logged: the round goes on without it.
 function editRoundMessage(easy: EasyRound, edit: (view: EasyRoundView) => Promise<unknown>) {
   easy.edits = easy.edits.then(async (view) => {
     if (view) {
       await edit(view).catch((error) =>
-        console.error(`Couldn't update the round's buttons: ${error instanceof Error ? error.message : "unknown error"}`),
+        console.error(`Couldn't update the round's buttons: ${reasonOf(error)}`),
       );
     }
     return view;
@@ -358,7 +363,7 @@ export type ReactToGuess = (correct: boolean) => Promise<unknown>;
 function reactTo(react: ReactToGuess, correct: boolean) {
   Promise.resolve()
     .then(() => react(correct))
-    .catch((error) => console.error(`Couldn't react to a guess: ${error instanceof Error ? error.message : "unknown error"}`));
+    .catch((error) => console.error(`Couldn't react to a guess: ${reasonOf(error)}`));
 }
 
 // Called for every chat message. Only messages in the game's channel while answers are open count.

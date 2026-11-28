@@ -73,7 +73,7 @@ function checkForClashes(routes: Route[]) {
 }
 
 // The platform's own routes, then every feature's.
-export function allRoutes(actions: BotActions, features: Feature[]): Route[] {
+function allRoutes(actions: BotActions, features: Feature[]): Route[] {
   const routes = [
     ...homeRoutes,
     ...dashboardRoutes(features),
@@ -108,6 +108,6 @@ export function startWebServer(port: number, actions: BotActions, features: Feat
       return answer(routes, request);
     },
   });
-  console.log(`Chat page: http://127.0.0.1:${server.port}`);
+  console.log(`Web page: http://127.0.0.1:${server.port}`);
   return server;
 }

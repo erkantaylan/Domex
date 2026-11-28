@@ -4,7 +4,7 @@ import { adminLoginSettings } from "../config";
 import { tokenName } from "./admin-tokens";
 import { readAuthSettings, readCookie } from "./player-login";
 import { readBody } from "./read-body";
-import { privateJson } from "./respond";
+import { done, privateJson } from "./respond";
 
 // The dashboard's own login: one shared admin from the environment, separate from Discord login.
 // A Discord session is never looked at here, so it can't grant admin.
@@ -161,15 +161,13 @@ export async function login(request: Request, settings: AdminSettings = readAdmi
   }
 
   failures.delete(bucket);
-  const cookie = adminCookie(createSession(), SESSION_MS / 1000, settings.secure);
-  return new Response(null, { status: 204, headers: { "cache-control": "no-store", "set-cookie": cookie } });
+  return done([adminCookie(createSession(), SESSION_MS / 1000, settings.secure)]);
 }
 
 function logout(request: Request) {
   const sessionId = readCookie(request, ADMIN_COOKIE);
   if (sessionId) adminSessions.delete(hashOf(sessionId));
-  const cookie = adminCookie("", 0, readAdminSettings().secure);
-  return new Response(null, { status: 204, headers: { "cache-control": "no-store", "set-cookie": cookie } });
+  return done([adminCookie("", 0, readAdminSettings().secure)]);
 }
 
 // The server has already checked that these POSTs come from our own page.
