@@ -21,6 +21,7 @@ So before lesson 3, we pick a shape. Below are five ways to do it, what each cos
 | [Vertical slices](03-vertical-slices.md) | One folder per feature, holding its command, routes, page, queries and tests. | M | Good for showing one feature at a time, confusing when code is copied on purpose. | Good for the website half (login, stats, admin), weak for the game half. | The shared game engine becomes a second big kernel that every slice depends on. |
 | [Event-driven](04-event-driven.md) | The game announces what happened on a bus, and Discord, the database, the log and a live dashboard each listen. | L | Weak at first. You read "emit GuessMade" and then hunt for every listener. | Strong for lessons 5 and 6: live leaderboards and the tournament bracket. | Order and errors get subtle: a guess must be saved before it gets a ✅, and a broken listener fails quietly. |
 | [Separate services](05-separate-services.md) | The bot and the website run as two programs in two containers, sharing Postgres, the clips folder and a private API. | L from today, M once layers exist | Weak. Two programs, a network call, a private key and a shared volume, all at once. | Best for lesson 6: you can redeploy the website mid-tournament without ending a game. | Shared memory is gone, so the chat log, logs and voice controls all need a new home, and the web can be up while the bot is down. |
+| [Platform + features](06-platform-features.md) | A shared `platform/` (Discord registry, voice, web, db, logs) that knows no game rules, and one folder per feature with its own small Layered MVC. The game and `/ping` are the first two features. | L, at the low end | Good once the building-and-shops idea lands. Inside a feature it's 01's questions, plus one more: platform or feature? | Strong. Game work stays in `features/language-game/`, and new things like voice-time tracking get their own folder. | A plugin contract shaped by only two features is guesswork, and features that want to share data have no easy path. |
 
 ## What every style has in common
 
@@ -43,6 +44,7 @@ flowchart TD
   hex["Hexagonal: ports around the game core"]
   events["Event-driven: a bus inside models/"]
   services["Separate services: bot and web as two programs"]
+  platform["Platform + features: a shared platform, Layered MVC inside each feature"]
   today -->|"lesson 2 Part 4"| layered
   today -.->|"the other first move, pick one"| slices
   layered -->|"add ports to models/ when teams arrive"| hex
@@ -50,6 +52,7 @@ flowchart TD
   hex -->|"events are one more port"| events
   layered -->|"discord/ and web/ become two containers"| services
   slices -.->|"can live inside web/"| layered
+  layered -->|"the teacher's choice: layers inside each feature"| platform
 ```
 
 The solid arrows are moves that stack: each one keeps what the step before it did.
@@ -62,7 +65,7 @@ Separate services only makes sense after layers. Once `discord/` and `web/` talk
 
 ## My recommendation
 
-Layered MVC now, and hexagonal only around the game core later. Add events and a second container only when a lesson gives us a real reason for them.
+The teacher chose Platform + features (06), which builds on Layered MVC (01): the same models, controllers and views, but inside each feature, on a shared platform that knows no game rules. Hexagonal only around the game core later, and events and a second container only when a lesson gives us a real reason for them.
 
 The order I'd do it in:
 
@@ -86,3 +89,4 @@ What I would NOT do yet, and why:
 - [03: Vertical slices (feature folders)](03-vertical-slices.md)
 - [04: Event-driven modular monolith](04-event-driven.md)
 - [05: Separate services: a bot process and a web process](05-separate-services.md)
+- [06: Platform + features (Layered MVC inside each feature)](06-platform-features.md)
