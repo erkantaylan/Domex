@@ -160,93 +160,12 @@ export const dashboardPage = `${head("Dashboard")}<div id="top">
   <div id="logs"></div>
 </section>
 <script>
-  const clipCount = document.getElementById("clipCount");
-  const logsBox = document.getElementById("logs");
-
-  async function loadLogs() {
-    const response = await fetch("/api/admin/logs").catch(() => null);
-    if (!response?.ok) {
-      clipCount.textContent = "Couldn't load the log.";
-      return;
-    }
-    const { logs, languages, clips } = await response.json();
-    clipCount.textContent = clips === 0
-      ? "No clips imported, so games can't start."
-      : clips + " clips in " + languages + " languages.";
-    clipCount.className = clips === 0 ? "none" : "";
-    logsBox.replaceChildren(...logs.reverse().map((entry) => {
-      const row = document.createElement("div");
-      row.className = entry.level === "error" ? "log bad" : "log";
-      const time = document.createElement("time");
-      time.textContent = new Date(entry.time).toLocaleString();
-      row.append(time, entry.text);
-      return row;
-    }));
-  }
-
-  loadLogs();
-  setInterval(loadLogs, 5000);
-
-  const clipFolder = document.getElementById("clipFolder");
-  const uploadStatus = document.getElementById("uploadStatus");
-
-  // Sends one clip, trying again if the connection drops. Returns whether it worked.
-  async function uploadClip({ file, language, name }) {
-    const query = "?language=" + encodeURIComponent(language) + "&name=" + encodeURIComponent(name);
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const response = await fetch("/api/admin/clips" + query, { method: "POST", body: file }).catch(() => null);
-      if (response?.ok) return true;
-      if (response?.status === 401) return false;
-      if (response && response.status < 500) return false;
-      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
-    }
-    return false;
-  }
-
-  clipFolder.addEventListener("change", async () => {
-    clipFolder.disabled = true;
-    uploadStatus.textContent = "Checking what's already on the server...";
-    const existing = await fetch("/api/admin/clips").then((r) => r.ok ? r.json() : null).catch(() => null);
-    if (!existing) {
-      uploadStatus.textContent = "Couldn't check the server. Reload the page and try again.";
-      clipFolder.disabled = false;
-      return;
-    }
-    const known = new Set(existing.paths);
-
-    const picked = [...clipFolder.files].flatMap((file) => {
-      const parts = file.webkitRelativePath.split("/");
-      const name = parts.at(-1);
-      const language = parts.at(-2);
-      if (parts.length < 3 || !name.toLowerCase().endsWith(".mp3") || language === "The apple is red") return [];
-      return [{ file, language, name }];
-    });
-    const queue = picked.filter((clip) => !known.has("assets/" + clip.language + "/" + clip.name));
-    const skipped = picked.length - queue.length;
-    let sent = 0;
-    const failed = [];
-
-    function show(done) {
-      uploadStatus.textContent = (done ? "Finished: " : "Uploading: ")
-        + sent + " of " + queue.length + " sent, " + skipped + " already there, " + failed.length + " failed."
-        + (failed.length ? " Failed: " + failed.slice(0, 5).join(", ") + (failed.length > 5 ? "..." : "") : "");
-    }
-
-    // Three at a time keeps it quick without flooding the server.
-    async function worker() {
-      for (let clip = remaining.shift(); clip; clip = remaining.shift()) {
-        if (await uploadClip(clip)) sent++;
-        else failed.push(clip.name);
-        show(false);
-      }
-    }
-    const remaining = [...queue];
-    show(false);
-    await Promise.all([worker(), worker(), worker()]);
-    show(true);
-    clipFolder.value = "";
-    clipFolder.disabled = false;
-    loadLogs();
+  document.getElementById("logout").addEventListener("click", async (event) => {
+    event.target.disabled = true;
+    const response = await fetch("/dashboard/logout", { method: "POST" }).catch(() => null);
+    event.target.disabled = false;
+    if (response?.ok) location.reload();
+    else showError("Couldn't log out. Please try again.");
   });
 
   const form = document.getElementById("form");
@@ -345,14 +264,6 @@ export const dashboardPage = `${head("Dashboard")}<div id="top">
     statusBox.hidden = false;
   });
 
-  document.getElementById("logout").addEventListener("click", async (event) => {
-    event.target.disabled = true;
-    const response = await fetch("/dashboard/logout", { method: "POST" }).catch(() => null);
-    event.target.disabled = false;
-    if (response?.ok) location.reload();
-    else showError("Couldn't log out. Please try again.");
-  });
-
   async function load() {
     const response = await fetch("/api/admin/settings").catch(() => null);
     if (response?.status === 401) return location.reload();
@@ -364,6 +275,70 @@ export const dashboardPage = `${head("Dashboard")}<div id="top">
     loading.hidden = true;
     form.hidden = false;
   }
+
+  load();
+
+  const clipFolder = document.getElementById("clipFolder");
+  const uploadStatus = document.getElementById("uploadStatus");
+
+  // Sends one clip, trying again if the connection drops. Returns whether it worked.
+  async function uploadClip({ file, language, name }) {
+    const query = "?language=" + encodeURIComponent(language) + "&name=" + encodeURIComponent(name);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const response = await fetch("/api/admin/clips" + query, { method: "POST", body: file }).catch(() => null);
+      if (response?.ok) return true;
+      if (response?.status === 401) return false;
+      if (response && response.status < 500) return false;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+    return false;
+  }
+
+  clipFolder.addEventListener("change", async () => {
+    clipFolder.disabled = true;
+    uploadStatus.textContent = "Checking what's already on the server...";
+    const existing = await fetch("/api/admin/clips").then((r) => r.ok ? r.json() : null).catch(() => null);
+    if (!existing) {
+      uploadStatus.textContent = "Couldn't check the server. Reload the page and try again.";
+      clipFolder.disabled = false;
+      return;
+    }
+    const known = new Set(existing.paths);
+
+    const picked = [...clipFolder.files].flatMap((file) => {
+      const parts = file.webkitRelativePath.split("/");
+      const name = parts.at(-1);
+      const language = parts.at(-2);
+      if (parts.length < 3 || !name.toLowerCase().endsWith(".mp3") || language === "The apple is red") return [];
+      return [{ file, language, name }];
+    });
+    const queue = picked.filter((clip) => !known.has("assets/" + clip.language + "/" + clip.name));
+    const skipped = picked.length - queue.length;
+    let sent = 0;
+    const failed = [];
+
+    function show(done) {
+      uploadStatus.textContent = (done ? "Finished: " : "Uploading: ")
+        + sent + " of " + queue.length + " sent, " + skipped + " already there, " + failed.length + " failed."
+        + (failed.length ? " Failed: " + failed.slice(0, 5).join(", ") + (failed.length > 5 ? "..." : "") : "");
+    }
+
+    // Three at a time keeps it quick without flooding the server.
+    async function worker() {
+      for (let clip = remaining.shift(); clip; clip = remaining.shift()) {
+        if (await uploadClip(clip)) sent++;
+        else failed.push(clip.name);
+        show(false);
+      }
+    }
+    const remaining = [...queue];
+    show(false);
+    await Promise.all([worker(), worker(), worker()]);
+    show(true);
+    clipFolder.value = "";
+    clipFolder.disabled = false;
+    loadLogs();
+  });
 
   const tokenForm = document.getElementById("tokenForm");
   const tokenName = document.getElementById("tokenName");
@@ -480,6 +455,32 @@ export const dashboardPage = `${head("Dashboard")}<div id="top">
   });
 
   loadTokens();
-  load();
+
+  const clipCount = document.getElementById("clipCount");
+  const logsBox = document.getElementById("logs");
+
+  async function loadLogs() {
+    const response = await fetch("/api/admin/logs").catch(() => null);
+    if (!response?.ok) {
+      clipCount.textContent = "Couldn't load the log.";
+      return;
+    }
+    const { logs, languages, clips } = await response.json();
+    clipCount.textContent = clips === 0
+      ? "No clips imported, so games can't start."
+      : clips + " clips in " + languages + " languages.";
+    clipCount.className = clips === 0 ? "none" : "";
+    logsBox.replaceChildren(...logs.reverse().map((entry) => {
+      const row = document.createElement("div");
+      row.className = entry.level === "error" ? "log bad" : "log";
+      const time = document.createElement("time");
+      time.textContent = new Date(entry.time).toLocaleString();
+      row.append(time, entry.text);
+      return row;
+    }));
+  }
+
+  loadLogs();
+  setInterval(loadLogs, 5000);
 </script>
 </html>`;
