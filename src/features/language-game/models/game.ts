@@ -6,7 +6,30 @@ import { DEFAULT_SETTINGS, settingsForNewGame, type GameSettings } from "./setti
 const ROUNDS_PER_GAME = 3;
 const OPTIONS_PER_ROUND = 5;
 
-export const NOT_A_PLAYER = "Only players who were in voice when the game started can answer.";
+// What happened in a game, for the channel to hear. The game says what happened; discord/views picks the words.
+export type GameEvent =
+  | { type: "game-starting"; clips: number; easy: boolean }
+  // seconds is the countdown before the clip, 0 for none.
+  | { type: "round-starting"; number: number; total: number; seconds: number }
+  // answersOpen is whether guesses count from the moment the clip starts.
+  | { type: "listen"; answersOpen: boolean }
+  // answersJustOpened is set when answers open at the end of the clip, together with the answer time.
+  | { type: "answer-time"; seconds: number; answersJustOpened: boolean }
+  | { type: "guess-right"; userId: string; language: string }
+  // A normal round where nobody got it in time.
+  | { type: "time-up"; language: string }
+  | { type: "easy-round-over"; everyonePicked: boolean; language: string; winners: string[] }
+  | { type: "game-stopped" }
+  // scores are best first, and only players who got at least one right.
+  | { type: "game-over"; easy: boolean; scores: { userId: string; score: number }[] }
+  | { type: "game-failed" };
+
+// What happened to an easy-mode pick, for the private reply to the player who clicked.
+export type PickResult =
+  | { result: "round-over" }
+  | { result: "not-a-player" }
+  | { result: "already-picked" }
+  | { result: "picked"; option: string };
 
 // An easy round's message, once its buttons are posted.
 export type EasyRoundView = {
@@ -31,7 +54,8 @@ export type GameTable = {
   guildId: string;
   channelId: string;
   startedBy: string;
-  say: (text: string) => Promise<unknown>;
+  // Tells the game's channel what happened.
+  tell: (event: GameEvent) => Promise<unknown>;
   join: () => Promise<void>;
   // Resolves when the clip has finished or been stopped.
   play: (filePath: string) => Promise<void>;
@@ -180,11 +204,7 @@ async function runGame(game: Game, picked: Awaited<ReturnType<typeof pickClips>>
   const { table } = game;
   let status: "finished" | "stopped" | "failed" = "finished";
   try {
-    await table.say(
-      table.easy
-        ? `Language Jungle, easy mode! ${picked.length} clips are coming. Pick the language with the buttons.`
-        : `Language Jungle! ${picked.length} clips are coming. Type the language here in this chat.`,
-    );
+    await table.tell({ type: "game-starting", clips: picked.length, easy: Boolean(table.easy) });
 
     for (const [index, clip] of picked.entries()) {
       if (game.stopped) break;
@@ -193,14 +213,14 @@ async function runGame(game: Game, picked: Awaited<ReturnType<typeof pickClips>>
 
     if (game.stopped) {
       status = "stopped";
-      await table.say("Game stopped.");
+      await table.tell({ type: "game-stopped" });
     } else {
-      await table.say(`Game over! ${table.easy ? "Easy mode. " : ""}${scoreboard(game)}`);
+      await table.tell({ type: "game-over", easy: Boolean(table.easy), scores: scoreboard(game) });
     }
   } catch (error) {
     status = "failed";
     console.error("Game failed:", error);
-    await table.say("Something went wrong, so the game has ended.").catch(() => {});
+    await table.tell({ type: "game-failed" }).catch(() => {});
   } finally {
     console.log(`Game ${game.id} ended: ${status}`);
     game.round = null;
@@ -225,11 +245,7 @@ async function playRound(
   // One message and a wait, not one per second: that would spam the chat and hit Discord's rate limits.
   // Answers aren't open yet, so answers during this wait don't count.
   const seconds = settings.countdownSeconds;
-  await table.say(
-    seconds === 0
-      ? `Round ${number} of ${total}!`
-      : `Round ${number} of ${total} starts in ${seconds} ${seconds === 1 ? "second" : "seconds"}...`,
-  );
+  await table.tell({ type: "round-starting", number, total, seconds });
   await countdown(game, table.countdownMs ?? seconds * 1000);
   // A stopped game never reaches the database or the clip for this round.
   if (game.stopped) return;
@@ -248,7 +264,7 @@ async function playRound(
   };
 
   const openFromStart = settings.answersOpen === "during";
-  await table.say(openFromStart ? "Listen!" : "Listen! Answers open when the clip ends.");
+  await table.tell({ type: "listen", answersOpen: openFromStart });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outcome = await new Promise<RoundOutcome>((resolve, reject) => {
@@ -265,16 +281,16 @@ async function playRound(
     }
     if (openFromStart) showButtons();
 
-    function startTimer(announcement: string) {
+    function startTimer(answersJustOpened: boolean) {
       timer = setTimeout(() => {
         // A right answer closes the round before it's saved, and that answer wins.
         if (game.round === round) resolve("timeout");
       }, table.answerWindowMs ?? settings.answerSeconds * 1000);
-      table.say(announcement).catch(reject);
+      table.tell({ type: "answer-time", seconds: settings.answerSeconds, answersJustOpened }).catch(reject);
     }
 
     const timerFromStart = openFromStart && settings.timerStart === "answers-open";
-    if (timerFromStart) startTimer(`${settings.answerSeconds} seconds left to answer!`);
+    if (timerFromStart) startTimer(false);
 
     table
       .play(clip.filePath)
@@ -284,8 +300,7 @@ async function playRound(
         round.answersOpen = true;
         if (!openFromStart) showButtons();
         if (timerFromStart) return;
-        const opening = openFromStart ? "" : "Answers are open! ";
-        startTimer(`${opening}${settings.answerSeconds} seconds left to answer!`);
+        startTimer(!openFromStart);
       })
       .catch(reject);
   }).finally(() => {
@@ -297,14 +312,11 @@ async function playRound(
   await db.update(rounds).set({ endedAt: new Date() }).where(eq(rounds.id, row.id));
   if (easy) {
     await editRoundMessage(easy, (view) => view.close(easy.options.indexOf(clip.language)));
-    if (outcome !== "stopped") await table.say(easyResult(outcome, clip.language, easy.winners));
-  } else if (outcome === "timeout") await table.say(`Time's up! It was ${clip.language}.`);
-}
-
-function easyResult(outcome: RoundOutcome, language: string, winners: string[]) {
-  const opening = outcome === "all-picked" ? "Everyone picked!" : "Time's up!";
-  const who = winners.length === 0 ? "Nobody got it." : `${winners.map((id) => `<@${id}>`).join(", ")} got it!`;
-  return `${opening} It was ${language}. ${who}`;
+    if (outcome !== "stopped") {
+      const everyonePicked = outcome === "all-picked";
+      await table.tell({ type: "easy-round-over", everyonePicked, language: clip.language, winners: easy.winners });
+    }
+  } else if (outcome === "timeout") await table.tell({ type: "time-up", language: clip.language });
 }
 
 // Queues an edit of the round's message. A failed edit is only logged: the round goes on without it.
@@ -334,19 +346,18 @@ function countdown(game: Game, ms: number) {
   });
 }
 
+// Best first.
 function scoreboard(game: Game) {
-  const ranked = [...game.scores.entries()].sort((a, b) => b[1] - a[1]);
-  if (ranked.length === 0) return "Nobody got one right this time.";
-  return ranked.map(([userId, score]) => `<@${userId}>: ${score}`).join(", ");
+  return [...game.scores.entries()].sort((a, b) => b[1] - a[1]).map(([userId, score]) => ({ userId, score }));
 }
 
-// Puts an emoji on the player's message, so they can see their guess was read.
-export type ReactToGuess = (emoji: string) => Promise<unknown>;
+// Marks the player's message as right or wrong, so they can see their guess was read.
+export type ReactToGuess = (correct: boolean) => Promise<unknown>;
 
 // Fire and forget: the round never waits for the reaction, and a failed one (no permission, deleted message) is only logged.
-function reactTo(react: ReactToGuess, emoji: string) {
+function reactTo(react: ReactToGuess, correct: boolean) {
   Promise.resolve()
-    .then(() => react(emoji))
+    .then(() => react(correct))
     .catch((error) => console.error(`Couldn't react to a guess: ${error instanceof Error ? error.message : "unknown error"}`));
 }
 
@@ -367,27 +378,27 @@ export async function handleGuess(guildId: string, channelId: string, userId: st
     if (correct) game.scores.set(userId, (game.scores.get(userId) ?? 0) + 1);
     await db.insert(guesses).values({ roundId: round.id, userId, text, correct });
     // Only a guess that counted and was saved gets a reaction.
-    if (react) reactTo(react, correct ? "✅" : "❌");
-    if (correct) await game.table.say(`<@${userId}> got it! It was ${round.language}.`);
+    if (react) reactTo(react, correct);
+    if (correct) await game.table.tell({ type: "guess-right", userId, language: round.language });
   } finally {
     // Even if saving or announcing fails, the game has to move on.
     if (correct) round.finish("correct");
   }
 }
 
-// Called for every click on an easy round's button. Returns the private reply for the player who clicked.
-export async function handleEasyPick(guildId: string, roundId: number, index: number, userId: string) {
+// Called for every click on an easy round's button. Returns what happened, for the private reply to the player who clicked.
+export async function handleEasyPick(guildId: string, roundId: number, index: number, userId: string): Promise<PickResult> {
   const game = activeGames.get(guildId);
   const round = game?.round;
   const easyTable = game?.table.easy;
   const easy = round?.easy;
   const option = easy?.options[index];
   if (!easyTable || !round?.answersOpen || round.id !== roundId || !easy || option === undefined) {
-    return "This round is over.";
+    return { result: "round-over" };
   }
-  if (!easyTable.players.includes(userId) || !easyTable.inVoice(userId)) return NOT_A_PLAYER;
+  if (!easyTable.players.includes(userId) || !easyTable.inVoice(userId)) return { result: "not-a-player" };
   // Marked before any waiting, so a quick double click only counts once.
-  if (easy.picked.has(userId)) return "You already picked.";
+  if (easy.picked.has(userId)) return { result: "already-picked" };
   easy.picked.add(userId);
 
   const correct = option === round.language;
@@ -406,7 +417,7 @@ export async function handleEasyPick(guildId: string, roundId: number, index: nu
     // Even if saving fails, the game has to move on.
     if (everyone) round.finish("all-picked");
   }
-  return `You picked ${option}.`;
+  return { result: "picked", option };
 }
 
 export function stopGame(guildId: string) {

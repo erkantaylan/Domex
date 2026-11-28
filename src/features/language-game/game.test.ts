@@ -1,11 +1,14 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { db, runMigrations } from "../../../platform/db";
-import { clips, gameSettings, games, guesses, languages, rounds } from "./schema";
-import { handleGuess, isGameRunning, normalise, startGame, stopGame, type GameTable } from "./game";
-import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./settings";
+import { db, runMigrations } from "../../platform/db";
+import { clips, gameSettings, games, guesses, languages, rounds } from "./models/schema";
+import { handleGuess, isGameRunning, normalise, startGame, stopGame, type GameTable } from "./models/game";
+import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./models/settings";
+import { gameMessage, guessReaction } from "./discord/views/game-messages";
 
-// Runs real games against the database with Discord swapped out.
+// Runs real games against the database with Discord swapped out. The game's events go through the real
+// wording in discord/views, so these tests also check what players read. That's why they sit here and
+// not in models/, which must not import discord/.
 const GUILD = "test-guild";
 const CHANNEL = "test-channel";
 const createdGames: number[] = [];
@@ -29,15 +32,19 @@ afterAll(async () => {
   await saveSettings(DEFAULT_SETTINGS);
 });
 
+// A table that writes down every line the channel would get. Tests can swap `say` to watch or slow the lines.
+type FakeTable = GameTable & { say: (text: string) => Promise<unknown> };
+
 function fakeTable(onPlay: (filePath: string) => void) {
   const said: string[] = [];
-  const table: GameTable = {
+  const table: FakeTable = {
     guildId: GUILD,
     channelId: CHANNEL,
     startedBy: "starter",
     answerWindowMs: 500,
     countdownMs: 10,
     say: async (text) => said.push(text),
+    tell: (event) => table.say(gameMessage(event)),
     join: async () => {},
     play: async (filePath) => onPlay(filePath),
     stopAudio: () => {},
@@ -457,7 +464,7 @@ for (const { name, settings, clipEnded } of stopCases) {
 
 test("the bot reacts to guesses that count: a tick when right, a cross when wrong, nothing otherwise", async () => {
   const reactions: string[] = [];
-  const reactAs = (who: string) => async (emoji: string) => reactions.push(`${who} ${emoji}`);
+  const reactAs = (who: string) => async (correct: boolean) => reactions.push(`${who} ${guessReaction(correct)}`);
 
   await handleGuess(GUILD, CHANNEL, "no-game", "anything", reactAs("no-game"));
 

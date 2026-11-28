@@ -1,20 +1,21 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { db, runMigrations } from "../../../platform/db";
-import { clips, games, guesses, languages, rounds } from "./schema";
+import { db, runMigrations } from "../../platform/db";
+import { clips, games, guesses, languages, rounds } from "./models/schema";
 import {
-  NOT_A_PLAYER,
-  handleEasyPick,
+  handleEasyPick as pickResult,
   handleGuess,
   isGameRunning,
   startGame,
   stopGame,
   type EasyTable,
   type GameTable,
-} from "./game";
-import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./settings";
+} from "./models/game";
+import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./models/settings";
+import { NOT_A_PLAYER, gameMessage, pickReply } from "./discord/views/game-messages";
 
-// Easy games against the real database, with Discord's buttons swapped for a fake.
+// Easy games against the real database, with Discord's buttons swapped for a fake. The game's events and
+// pick results go through the real wording in discord/views, so these tests also check what players read.
 const GUILD = "easy-test-guild";
 const CHANNEL = "easy-test-channel";
 const createdGames: number[] = [];
@@ -36,6 +37,11 @@ afterAll(async () => {
   for (const id of createdGames) await db.delete(games).where(eq(games.id, id));
   await saveSettings(DEFAULT_SETTINGS);
 });
+
+// A pick, answered with the reply the player would see.
+async function handleEasyPick(...pick: Parameters<typeof pickResult>) {
+  return pickReply(await pickResult(...pick));
+}
 
 type Shown = { roundId: number; options: string[]; total: number };
 
@@ -63,7 +69,7 @@ function easyGame(players: string[]) {
     startedBy: "starter",
     answerWindowMs: 60_000,
     countdownMs: 10,
-    say: async (text) => said.push(text),
+    tell: async (event) => said.push(gameMessage(event)),
     join: async () => {},
     play: (filePath) => {
       clip.played.push(filePath);
@@ -226,8 +232,8 @@ test("typed guesses don't count in easy mode: not saved, scored or reacted to", 
   table.answerWindowMs = 100;
   const id = await start(table);
   await until(() => shown.length === 1);
-  const reactions: string[] = [];
-  await handleGuess(GUILD, CHANNEL, "ana", await languageOf(clip.played[0]!), async (emoji) => reactions.push(emoji));
+  const reactions: boolean[] = [];
+  await handleGuess(GUILD, CHANNEL, "ana", await languageOf(clip.played[0]!), async (correct) => reactions.push(correct));
 
   await until(() => said.some((text) => text.startsWith("Time's up!")));
   expect(said.some((text) => text.includes("got it!"))).toBe(false);

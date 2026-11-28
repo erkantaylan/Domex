@@ -6,6 +6,7 @@ import { claimVoice } from "../../../../platform/voice/owner";
 import { joinVoice, leaveVoice, playFile, stopAudio } from "../../../../platform/voice/voice";
 import { isGameRunning, startGame, stopGame } from "../../models/game";
 import { postEasyRound } from "../views/easy-round";
+import { gameMessage } from "../views/game-messages";
 
 async function handleGameCommand(interaction: ChatInputCommandInteraction<"cached">) {
   const { guild } = interaction;
@@ -58,7 +59,7 @@ async function handleGameCommand(interaction: ChatInputCommandInteraction<"cache
         guildId: guild.id,
         channelId: channel.id,
         startedBy: interaction.user.id,
-        say: (content) => channel.send({ content, allowedMentions: { parse: [] } }),
+        tell: (event) => channel.send({ content: gameMessage(event), allowedMentions: { parse: [] } }),
         join: () => joinVoice(guild, channel.id),
         play: (filePath) => playFile(guild, filePath),
         stopAudio,
