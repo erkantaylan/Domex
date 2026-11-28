@@ -11,17 +11,7 @@ import { dirname, join, relative, resolve } from "node:path";
 
 // Files still in the old flat layout. They may import anything while the move is under way.
 // Every step of the move should make this list shorter, until it's gone.
-const LEGACY = new Set([
-  "admin.test.ts",
-  "admin-tokens.test.ts",
-  "admin.ts",
-  "auth.test.ts",
-  "auth.ts",
-  "chat-page.ts",
-  "clips.test.ts",
-  "dashboard-page.ts",
-  "testing-page.test.ts",
-]);
+const LEGACY = new Set(["dashboard-page.ts"]);
 
 // Files allowed at the top of src/ besides the legacy ones.
 const TOP_LEVEL = new Set(["main.ts", "index.ts", "imports.test.ts"]);

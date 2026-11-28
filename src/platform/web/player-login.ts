@@ -1,10 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
-import { db } from "./platform/db";
-import { sessions } from "./platform/db/schema";
-import { getHistory } from "./features/language-game/models/history";
-import { playerLoginSettings } from "./platform/config";
+import type { Player, Route } from "../feature";
+import { playerLoginSettings } from "../config";
+import { db } from "../db";
+import { sessions } from "../db/schema";
+import { html, privateJson, redirect } from "./respond";
 
+// Players log in with Discord. The platform keeps who they are; features ask through the "player" who.
 const DISCORD_API = "https://discord.com/api/v10";
 const STATE_COOKIE = "lj_login_state";
 const SESSION_COOKIE = "lj_session";
@@ -60,25 +62,18 @@ function sameText(a: string, b: string) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-function redirect(location: string, cookies: string[] = []) {
-  const headers = new Headers({ location, "cache-control": "no-store" });
-  for (const value of cookies) headers.append("set-cookie", value);
-  return new Response(null, { status: 302, headers });
-}
-
-function messagePage(status: number, message: string, cookies: string[] = []) {
-  const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  for (const value of cookies) headers.append("set-cookie", value);
+function messagePage(status: number, message: string, setCookie?: string) {
   // Only fixed sentences from this file ever go in here, never anything from the request.
   const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login</title><p>${message}</p><p><a href="/">Back to the page</a></p>`;
-  return new Response(body, { status, headers });
+  return html(body, status, { "cache-control": "no-store", ...(setCookie ? { "set-cookie": setCookie } : {}) });
 }
 
-function privateJson(data: unknown, status = 200) {
-  return Response.json(data, { status, headers: { "cache-control": "no-store" } });
-}
+function startLogin(request: Request, settings: AuthSettings) {
+  if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
+  // The state cookie has to land on the address Discord will send the player back to.
+  // Host only: behind the tunnel this server sees http even when the public address is https.
+  if (new URL(request.url).host !== new URL(settings.publicOrigin).host) return redirect(`${settings.publicOrigin}/auth/login`);
 
-function login(settings: AuthSettings) {
   const state = randomBytes(32).toString("base64url");
   const authorize = new URL("https://discord.com/oauth2/authorize");
   authorize.search = new URLSearchParams({
@@ -129,22 +124,23 @@ async function askDiscordWhoItIs(code: string, settings: AuthSettings, fetcher: 
 }
 
 async function callback(request: Request, settings: AuthSettings, fetcher: Fetcher) {
+  if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
   const clearState = cookie(STATE_COOKIE, "", 0, "/auth", settings.secure);
   const params = new URL(request.url).searchParams;
   const expected = readCookie(request, STATE_COOKIE);
   const state = params.get("state");
   if (!expected || !state || !sameText(expected, state)) {
-    return messagePage(400, "That login link wasn't valid or has expired. Please try again.", [clearState]);
+    return messagePage(400, "That login link wasn't valid or has expired. Please try again.", clearState);
   }
 
   // The player pressed Cancel on Discord's page.
   if (params.has("error")) return redirect("/", [clearState]);
 
   const code = params.get("code");
-  if (!code) return messagePage(400, "Discord didn't finish the login. Please try again.", [clearState]);
+  if (!code) return messagePage(400, "Discord didn't finish the login. Please try again.", clearState);
 
   const user = await askDiscordWhoItIs(code, settings, fetcher);
-  if (!user) return messagePage(502, "Discord couldn't confirm the login. Please try again.", [clearState]);
+  if (!user) return messagePage(502, "Discord couldn't confirm the login. Please try again.", clearState);
 
   await db.delete(sessions).where(lte(sessions.expiresAt, new Date()));
   const sessionId = randomBytes(32).toString("base64url");
@@ -157,7 +153,16 @@ async function callback(request: Request, settings: AuthSettings, fetcher: Fetch
   return redirect("/", [clearState, cookie(SESSION_COOKIE, sessionId, SESSION_SECONDS, "/", settings.secure)]);
 }
 
-async function currentUser(request: Request) {
+async function logout(request: Request, settings: AuthSettings) {
+  const sessionId = readCookie(request, SESSION_COOKIE);
+  if (sessionId) await db.delete(sessions).where(eq(sessions.idHash, hashOf(sessionId)));
+  const headers = new Headers({ "cache-control": "no-store" });
+  headers.append("set-cookie", cookie(SESSION_COOKIE, "", 0, "/", settings.secure));
+  return new Response(null, { status: 204, headers });
+}
+
+// The player behind the request's session cookie, or null.
+export async function playerOf(request: Request): Promise<Player | null> {
   const sessionId = readCookie(request, SESSION_COOKIE);
   if (!sessionId) return null;
   const [session] = await db
@@ -167,55 +172,24 @@ async function currentUser(request: Request) {
   return session ?? null;
 }
 
-async function route(request: Request, settings: AuthSettings, fetcher: Fetcher) {
-  const url = new URL(request.url);
-  const { pathname } = url;
-  const { method } = request;
-
-  if (pathname === "/auth/login" && method === "GET") {
-    if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
-    // The state cookie has to land on the address Discord will send the player back to.
-    // Host only: behind the tunnel this server sees http even when the public address is https.
-    if (url.host !== new URL(settings.publicOrigin).host) return redirect(`${settings.publicOrigin}/auth/login`);
-    return login(settings);
-  }
-
-  if (pathname === "/auth/callback" && method === "GET") {
-    if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
-    return callback(request, settings, fetcher);
-  }
-
-  // The caller has already checked that this POST came from our own page.
-  if (pathname === "/auth/logout" && method === "POST") {
-    const sessionId = readCookie(request, SESSION_COOKIE);
-    if (sessionId) await db.delete(sessions).where(eq(sessions.idHash, hashOf(sessionId)));
-    const headers = new Headers({ "cache-control": "no-store" });
-    headers.append("set-cookie", cookie(SESSION_COOKIE, "", 0, "/", settings.secure));
-    return new Response(null, { status: 204, headers });
-  }
-
-  if ((pathname === "/api/me" || pathname === "/api/history") && method === "GET") {
-    const user = await currentUser(request);
-    if (!user) return privateJson({ error: "Not logged in", loginAvailable: settings.ready }, 401);
-    if (pathname === "/api/me") return privateJson(user);
-    // Whose games comes only from the session, never from anything in the request.
-    return privateJson({ games: await getHistory(user.id) });
-  }
-
-  return null;
+// What a "player" route answers when nobody is logged in. The page uses loginAvailable to say why.
+export function notLoggedInPlayer(settings: AuthSettings = readAuthSettings()) {
+  return privateJson({ error: "Not logged in", loginAvailable: settings.ready }, 401);
 }
 
-// Answers the login and history addresses, or returns null if the request is for something else.
-export async function handleAuthRequest(
-  request: Request,
-  settings: AuthSettings = readAuthSettings(),
-  fetcher: Fetcher = fetch,
-) {
-  try {
-    return await route(request, settings, fetcher);
-  } catch {
-    // No error details: a database error message includes the values in the query.
-    console.error("A login or history request failed.");
-    return new Response("Something went wrong", { status: 500 });
-  }
+// /api/me is how the page asks whether anyone is logged in, so it's open to anyone and answers 401 itself.
+async function me(request: Request, settings: AuthSettings) {
+  const player = await playerOf(request);
+  return player ? privateJson(player) : notLoggedInPlayer(settings);
+}
+
+// Settings are read on every request, because the tests change them while the server runs.
+export function playerLoginRoutes(settings: () => AuthSettings = readAuthSettings, fetcher: Fetcher = fetch): Route[] {
+  return [
+    { method: "GET", path: "/auth/login", who: "anyone", handle: (request) => startLogin(request, settings()) },
+    { method: "GET", path: "/auth/callback", who: "anyone", handle: (request) => callback(request, settings(), fetcher) },
+    // The server has already checked that this POST came from our own page.
+    { method: "POST", path: "/auth/logout", who: "anyone", handle: (request) => logout(request, settings()) },
+    { method: "GET", path: "/api/me", who: "anyone", handle: (request) => me(request, settings()) },
+  ];
 }

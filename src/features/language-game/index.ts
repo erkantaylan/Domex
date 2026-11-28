@@ -3,7 +3,12 @@ import type { Feature } from "../../platform/feature";
 import { easyButtons } from "./discord/controllers/easy-buttons";
 import { gameCommand } from "./discord/controllers/game-command";
 import { onGuessMessage } from "./discord/controllers/guesses";
+import { countClips } from "./models/clips";
 import { closeLeftoverGames } from "./models/game";
+import { clipRoutes } from "./web/controllers/clips";
+import { historyRoutes } from "./web/controllers/history";
+import { languageRoutes } from "./web/controllers/languages";
+import { settingsRoutes } from "./web/controllers/settings";
 
 export const languageGame: Feature = {
   name: "language-game",
@@ -12,6 +17,9 @@ export const languageGame: Feature = {
   buttons: [easyButtons],
   // Typed guesses in normal mode.
   onMessage: onGuessMessage,
+  routes: [...settingsRoutes, ...clipRoutes, ...historyRoutes, ...languageRoutes],
+  // The clip count shown above the dashboard's log.
+  stats: countClips,
   // A restart loses the games in memory, so close the ones still marked as running.
   onStart: closeLeftoverGames,
 };

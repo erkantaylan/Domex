@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { startChatPage } from "./chat-page";
-import type { BotActions } from "./platform/bot-actions";
-import { addLog, recentLogs } from "./platform/logs/logs";
+import { startWebServer } from "./server";
+import type { BotActions } from "../bot-actions";
+import type { Feature } from "../feature";
+import { addLog, recentLogs } from "../logs/logs";
 
 // The chat and voice controls are for the admin only, with Discord swapped out here.
 const calls: string[] = [];
@@ -16,7 +17,10 @@ const actions: BotActions = {
 };
 
 const saved = { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD };
-let server: ReturnType<typeof startChatPage>;
+// Stands in for the game, which adds its clip count to the log answer.
+const counting: Feature = { name: "counting", stats: async () => ({ languages: 0, clips: 0 }) };
+
+let server: ReturnType<typeof startWebServer>;
 let base = "";
 
 const post = (path: string, body: unknown, cookie = "") =>
@@ -30,7 +34,7 @@ const post = (path: string, body: unknown, cookie = "") =>
 beforeAll(() => {
   process.env.ADMIN_USERNAME = "test-admin";
   process.env.ADMIN_PASSWORD = "test-password";
-  server = startChatPage(0, actions);
+  server = startWebServer(0, actions, [counting]);
   base = `http://127.0.0.1:${server.port}`;
 });
 
@@ -40,6 +44,7 @@ afterAll(() => {
   process.env.ADMIN_PASSWORD = saved.password;
 });
 
+// That the languages list is still public is checked with the game, in features/language-game/web/languages.test.ts.
 test("the public page has no chat or voice controls, and still has the languages", async () => {
   const page = await (await fetch(base + "/")).text();
   expect(page).toContain("languageSearch");
@@ -47,7 +52,6 @@ test("the public page has no chat or voice controls, and still has the languages
   for (const hidden of ["Send a message", "voiceButton", "/api/messages", "/api/send", "/api/voice"]) {
     expect(page).not.toContain(hidden);
   }
-  expect((await fetch(base + "/api/languages")).status).toBe(200);
 });
 
 test("logged out, nothing from the testing page is reachable", async () => {

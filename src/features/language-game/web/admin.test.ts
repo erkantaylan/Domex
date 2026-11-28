@@ -1,14 +1,16 @@
 import { afterAll, afterEach, beforeAll, expect, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { handleAdminRequest, type AdminSettings } from "./admin";
-import { startChatPage } from "./chat-page";
-import { db, runMigrations } from "./platform/db";
-import { gameSettings } from "./features/language-game/models/schema";
-import { sessions } from "./platform/db/schema";
-import { checkSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "./features/language-game/models/settings";
+import { startWebServer } from "../../../platform/web/server";
+import { db, runMigrations } from "../../../platform/db";
+import { sessions } from "../../../platform/db/schema";
+import { languageGame } from "../index";
+import { gameSettings } from "../models/schema";
+import { checkSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "../models/settings";
 
-// Goes through the real server, so the same-origin check is part of what's tested. Discord is faked.
+// The game's settings route behind the platform's admin login, through the real server, so the
+// same-origin check is part of what's tested. Discord is faked. The login on its own is tested in
+// platform/web/admin.test.ts.
 const USERNAME = "test-admin-name";
 const PASSWORD = "test-admin-words";
 const DISCORD_SESSION = "test-admin-discord-session";
@@ -22,11 +24,12 @@ const savedEnv = {
   publicUrl: process.env.PUBLIC_URL,
 };
 
-let server: ReturnType<typeof startChatPage>;
+let server: ReturnType<typeof startWebServer>;
 let origin = "";
-// Each test gets its own "client", so failures in one can't throttle another.
+// Each test gets its own "client", so failures in one can't throttle another. The login is shared with
+// platform/web/admin.test.ts in the same test run, so these use other addresses than that file.
 let clients = 0;
-const newClient = () => `198.51.100.${++clients}`;
+const newClient = () => `192.0.2.${++clients}`;
 
 function restoreEnv(name: string, value: string | undefined) {
   if (value === undefined) delete process.env[name];
@@ -42,15 +45,19 @@ beforeAll(async () => {
   await runMigrations();
   await saveSettings(DEFAULT_SETTINGS);
   const none = async () => [];
-  server = startChatPage(0, {
-    listChannels: none,
-    send: async () => {},
-    listVoiceChannels: none,
-    currentVoiceChannelId: () => null,
-    joinVoice: async () => {},
-    leaveVoice: () => {},
-    playClip: async () => {},
-  });
+  server = startWebServer(
+    0,
+    {
+      listChannels: none,
+      send: async () => {},
+      listVoiceChannels: none,
+      currentVoiceChannelId: () => null,
+      joinVoice: async () => {},
+      leaveVoice: () => {},
+      playClip: async () => {},
+    },
+    [languageGame],
+  );
   origin = `http://127.0.0.1:${server.port}`;
   await db.insert(sessions).values({
     idHash: createHash("sha256").update(DISCORD_SESSION).digest("hex"),
@@ -115,138 +122,12 @@ test("logged out: the page is only a login form, and the settings API refuses GE
   await saveSettings(DEFAULT_SETTINGS);
 });
 
-test("the main page has no dashboard in it and no link to it", async () => {
-  const html = await (await get("/")).text();
-  expect(html.toLowerCase()).not.toContain("dashboard");
-  expect(html).not.toContain("/api/admin");
-});
-
 test("POSTs from another site are refused, whether logging in or saving", async () => {
   const cookie = await logIn();
   const elsewhere = { origin: "https://elsewhere.invalid", cookie };
   expect((await post("/dashboard/login", { username: USERNAME, password: PASSWORD }, elsewhere)).status).toBe(403);
   expect((await post(SETTINGS_URL, GOOD, elsewhere)).status).toBe(403);
   expect((await post("/dashboard/logout", {}, elsewhere)).status).toBe(403);
-});
-
-test("a wrong password or username is refused without a session", async () => {
-  setCredentials();
-  const client = newClient();
-  for (const [username, password] of [
-    [USERNAME, "wrong"],
-    ["wrong", PASSWORD],
-    ["", ""],
-  ]) {
-    const response = await tryLogin(client, password, username);
-    expect(response.status).toBe(401);
-    expect(response.headers.get("set-cookie")).toBeNull();
-  }
-});
-
-test("a login with the wrong shape is a bad request", async () => {
-  setCredentials();
-  expect((await post("/dashboard/login", "not json", { client: newClient() })).status).toBe(400);
-  expect((await post("/dashboard/login", { username: 1, password: [] }, { client: newClient() })).status).toBe(400);
-  const huge = { username: USERNAME, password: "x".repeat(5000) };
-  expect((await post("/dashboard/login", huge, { client: newClient() })).status).toBe(400);
-});
-
-test("the session cookie is locked down, 12 hours long, and random", async () => {
-  setCredentials();
-  process.env.PUBLIC_URL = "https://test.invalid";
-  const first = (await tryLogin(newClient())).headers.get("set-cookie")!;
-  const second = (await tryLogin(newClient())).headers.get("set-cookie")!;
-  expect(first).toMatch(/^lj_admin_session=[\w-]{43,}; /);
-  expect(first).toContain("Max-Age=43200");
-  expect(first).toContain("HttpOnly");
-  expect(first).toContain("SameSite=Strict");
-  expect(first).toContain("Secure");
-  expect(first.split(";")[0]).not.toBe(second.split(";")[0]);
-
-  process.env.PUBLIC_URL = "http://test.invalid";
-  expect((await tryLogin(newClient())).headers.get("set-cookie")).not.toContain("Secure");
-});
-
-test("five wrong passwords are refused for 15 minutes, even with the right one, per client", async () => {
-  setCredentials();
-  const client = newClient();
-  const start = Date.now();
-  setSystemTime(start);
-  for (let i = 0; i < 5; i++) expect((await tryLogin(client, "wrong")).status).toBe(401);
-
-  const refused = await tryLogin(client);
-  expect(refused.status).toBe(429);
-  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
-
-  // Someone else isn't affected.
-  expect((await tryLogin(newClient())).status).toBe(204);
-
-  setSystemTime(start + 15 * 60 * 1000 + 1000);
-  expect((await tryLogin(client)).status).toBe(204);
-});
-
-test("old failures fall out of the window, and a right password clears them", async () => {
-  setCredentials();
-  const client = newClient();
-  const start = Date.now();
-  setSystemTime(start);
-  for (let i = 0; i < 4; i++) expect((await tryLogin(client, "wrong")).status).toBe(401);
-  setSystemTime(start + 16 * 60 * 1000);
-  for (let i = 0; i < 4; i++) expect((await tryLogin(client, "wrong")).status).toBe(401);
-  expect((await tryLogin(client)).status).toBe(204);
-  for (let i = 0; i < 5; i++) expect((await tryLogin(client, "wrong")).status).toBe(401);
-  expect((await tryLogin(client)).status).toBe(429);
-});
-
-test("wrong tries sent at the same moment can't get past the limit", async () => {
-  setCredentials();
-  const client = newClient();
-  const results = await Promise.all(Array.from({ length: 20 }, () => tryLogin(client, "wrong")));
-  expect(results.filter((response) => response.status === 401).length).toBe(5);
-  expect(results.filter((response) => response.status === 429).length).toBe(15);
-});
-
-test("without the tunnel's header everyone shares one bucket", async () => {
-  setCredentials();
-  const start = Date.now();
-  setSystemTime(start);
-  for (let i = 0; i < 5; i++) expect((await tryLogin(undefined, "wrong")).status).toBe(401);
-  expect((await tryLogin(undefined)).status).toBe(429);
-});
-
-test("the failure map stays limited: when full, new clients share a bucket and old ones stay refused", async () => {
-  const settings: AdminSettings = { username: USERNAME, password: PASSWORD, secure: false, ready: true };
-  const attempt = (client: string, password = "wrong") =>
-    handleAdminRequest(
-      new Request(`${origin}/dashboard/login`, {
-        method: "POST",
-        headers: { "cf-connecting-ip": client },
-        body: JSON.stringify({ username: USERNAME, password }),
-      }),
-      settings,
-    ) as Promise<Response>;
-
-  const start = Date.now();
-  setSystemTime(start);
-  const first = newClient();
-  for (let i = 0; i < 5; i++) await attempt(first);
-  for (let i = 0; i < 2100; i++) await attempt(`flood-${i}`);
-
-  expect((await attempt(first, PASSWORD)).status).toBe(429);
-  // The flood went over the limit, so the shared overflow bucket is already used up.
-  expect((await attempt("late-other", PASSWORD)).status).toBe(429);
-
-  // Once the failures age out, the map frees up.
-  setSystemTime(start + 16 * 60 * 1000);
-  expect((await attempt("late-other", PASSWORD)).status).toBe(204);
-});
-
-test("a very long client header can't grow the map's keys", async () => {
-  setCredentials();
-  const client = "x".repeat(70);
-  for (let i = 0; i < 5; i++) await tryLogin(client, "wrong");
-  // Same first 64 characters, so the same bucket.
-  expect((await tryLogin("x".repeat(90))).status).toBe(429);
 });
 
 test("empty or missing settings lock the dashboard, and an existing session stops working", async () => {

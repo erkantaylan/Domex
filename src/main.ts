@@ -7,9 +7,9 @@ import type { Feature } from "./platform/feature";
 import { createRegistry } from "./platform/discord/registry";
 import { createClient, loadRecentChat } from "./platform/discord/client";
 import { discordBotActions } from "./platform/discord/bot-actions";
+import { startWebServer } from "./platform/web/server";
 import { ping } from "./features/ping";
 import { languageGame } from "./features/language-game";
-import { startChatPage } from "./chat-page";
 
 captureLogs();
 
@@ -33,7 +33,7 @@ registry.listen(client);
 client.once(Events.ClientReady, async (ready) => {
   console.log(`Online as ${ready.user.tag}`);
   const guild = await ready.guilds.fetch(bot.guildId);
-  startChatPage(3100, discordBotActions(guild));
+  startWebServer(3100, discordBotActions(guild), features);
   await loadRecentChat(guild);
 });
 

@@ -1,6 +1,6 @@
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { db } from "../../../platform/db";
 import { clips, languages } from "./schema";
 
@@ -59,4 +59,11 @@ export async function saveClip(language: string, fileName: string, bytes: Uint8A
   const [row] = await db.select().from(languages).where(eq(languages.name, language));
   if (!row) throw new Error("Couldn't save the language");
   await db.insert(clips).values({ languageId: row.id, filePath }).onConflictDoNothing();
+}
+
+// How many languages and clips are imported, for the dashboard's log. No clips means no games.
+export async function countClips() {
+  const [languageCount] = await db.select({ total: count() }).from(languages);
+  const [clipCount] = await db.select({ total: count() }).from(clips);
+  return { languages: languageCount?.total ?? 0, clips: clipCount?.total ?? 0 };
 }

@@ -20,13 +20,25 @@ export type Button = {
 };
 
 // Who may call a web route. The platform's web server checks it before calling `handle`.
+// "admin" is the dashboard login only. "admin-or-token" also lets in an agent with an admin token.
 export type Who = "anyone" | "player" | "admin" | "admin-or-token";
 
+// Who a request comes from. A token carries its name, so the log can say which one did what.
+export type Admin = { by: "login" } | { by: "token"; name: string };
+
+// A player logged in with Discord.
+export type Player = { id: string; name: string };
+
+// What the who check found out. The admin is set on admin routes, the player on player routes.
+export type Caller = { admin: Admin | null; player: Player | null };
+
 export type Route = {
-  method: "GET" | "POST";
+  // "ANY" answers every method that has no route of its own on this path.
+  method: "GET" | "POST" | "ANY";
+  // The whole path, matched exactly.
   path: string;
   who: Who;
-  handle: (request: Request) => Promise<Response> | Response;
+  handle: (request: Request, caller: Caller) => Promise<Response> | Response;
 };
 
 // One part of the dashboard: a title, some HTML and a small script, still plain strings.
@@ -44,6 +56,8 @@ export type Feature = {
   onMessage?: (message: Message) => void;
   routes?: Route[];
   sections?: DashboardSection[];
+  // Numbers added to the dashboard's log answer, /api/admin/logs, like how many clips there are.
+  stats?: () => Promise<Record<string, number>>;
   // Runs after migrations, before the bot logs in.
   onStart?: () => Promise<void>;
 };

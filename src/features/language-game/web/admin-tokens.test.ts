@@ -1,13 +1,16 @@
 import { afterAll, afterEach, beforeAll, expect, setSystemTime, test } from "bun:test";
-import { createHash, randomBytes } from "node:crypto";
-import { eq, like } from "drizzle-orm";
-import { startChatPage } from "./chat-page";
-import { db, runMigrations } from "./platform/db";
-import { adminTokens } from "./platform/db/schema";
-import { addLog, captureLogs, recentLogs } from "./platform/logs/logs";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "./features/language-game/models/settings";
+import { randomBytes } from "node:crypto";
+import { like } from "drizzle-orm";
+import { startWebServer } from "../../../platform/web/server";
+import { db, runMigrations } from "../../../platform/db";
+import { adminTokens } from "../../../platform/db/schema";
+import { addLog, captureLogs, recentLogs } from "../../../platform/logs/logs";
+import { languageGame } from "../index";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../models/settings";
 
-// Goes through the real server, like admin.test.ts, so the same-page check is part of what's tested.
+// Admin tokens on the game's admin routes. Goes through the real server, like admin.test.ts, so the
+// same-page check is part of what's tested. Making tokens and where they're refused is tested in
+// platform/web/admin-tokens.test.ts.
 const USERNAME = "test-token-admin";
 const PASSWORD = "test-token-words";
 const NAME_PREFIX = "test-token-";
@@ -18,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const savedEnv = { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD };
 const savedConsole = { log: console.log, warn: console.warn, error: console.error };
 
-let server: ReturnType<typeof startChatPage>;
+let server: ReturnType<typeof startWebServer>;
 let origin = "";
 let names = 0;
 let clients = 0;
@@ -39,15 +42,19 @@ beforeAll(async () => {
   // The bot does this at startup. It's what puts console.log lines in the dashboard's log.
   captureLogs();
   const none = async () => [];
-  server = startChatPage(0, {
-    listChannels: none,
-    send: async () => {},
-    listVoiceChannels: none,
-    currentVoiceChannelId: () => null,
-    joinVoice: async () => {},
-    leaveVoice: () => {},
-    playClip: async () => {},
-  });
+  server = startWebServer(
+    0,
+    {
+      listChannels: none,
+      send: async () => {},
+      listVoiceChannels: none,
+      currentVoiceChannelId: () => null,
+      joinVoice: async () => {},
+      leaveVoice: () => {},
+      playClip: async () => {},
+    },
+    [languageGame],
+  );
   origin = `http://127.0.0.1:${server.port}`;
 });
 
@@ -108,35 +115,6 @@ async function listed(cookie: string, id: number) {
   return ((await response.json()) as { tokens: Listed[] }).tokens.find((token) => token.id === id);
 }
 
-test("making a token needs the login, and the database keeps only its hash", async () => {
-  expect((await call("/api/admin/tokens", { method: "POST", body: { name: `${NAME_PREFIX}x` } })).status).toBe(401);
-  expect((await call("/api/admin/tokens")).status).toBe(401);
-
-  const cookie = await logIn();
-  const made = await makeToken(cookie);
-  expect(made.token).toMatch(/^lj_[\w-]{43}$/);
-
-  const [row] = await db.select().from(adminTokens).where(eq(adminTokens.id, made.id));
-  expect(row!.tokenHash).toBe(createHash("sha256").update(made.token).digest("hex"));
-  expect(JSON.stringify(row)).not.toContain(made.token);
-  expect(JSON.stringify(await (await call("/api/admin/tokens", { cookie })).json())).not.toContain(made.token);
-
-  // A token can't make more tokens or revoke any, even with the login cookie next to it.
-  for (const extra of [{}, { cookie }]) {
-    expect((await withToken(made.token, "/api/admin/tokens", { method: "POST", body: { name: `${NAME_PREFIX}y` }, ...extra })).status).toBe(401);
-    expect((await withToken(made.token, "/api/admin/tokens", extra)).status).toBe(401);
-    expect((await withToken(made.token, "/api/admin/tokens/revoke", { method: "POST", body: { id: made.id }, ...extra })).status).toBe(401);
-  }
-  expect((await listed(cookie, made.id))!.status).toBe("active");
-});
-
-test("a bad token name is refused", async () => {
-  const cookie = await logIn();
-  for (const name of ["", "   ", "x".repeat(41), "line\nbreak", 5]) {
-    expect((await call("/api/admin/tokens", { method: "POST", body: { name }, cookie })).status).toBe(400);
-  }
-});
-
 test("a token reads settings, logs and clips, and saves settings with no Origin, which the log records", async () => {
   const { token, name } = await makeToken(await logIn());
   for (const path of [SETTINGS_URL, "/api/admin/logs", "/api/admin/clips"]) {
@@ -148,28 +126,6 @@ test("a token reads settings, logs and clips, and saves settings with no Origin,
   expect(await loadSettings()).toEqual(GOOD as typeof DEFAULT_SETTINGS);
   expect(recentLogs().some((entry) => entry.text.includes(`"${name}" saved the game timings`))).toBe(true);
   await saveSettings(DEFAULT_SETTINGS);
-});
-
-test("a token is refused everywhere else, and its cookie doesn't help", async () => {
-  const cookie = await logIn();
-  const { token } = await makeToken(cookie);
-  for (const extra of [{}, { cookie }]) {
-    expect((await withToken(token, "/api/send", { method: "POST", body: { channelId: "1", text: "hi" }, ...extra })).status).toBe(401);
-    expect((await withToken(token, "/api/voice/play", { method: "POST", body: {}, ...extra })).status).toBe(401);
-    expect((await withToken(token, "/api/voice", extra)).status).toBe(401);
-    expect((await withToken(token, "/api/channels", extra)).status).toBe(401);
-    expect((await withToken(token, "/api/messages", extra)).status).toBe(401);
-
-    const page = await (await withToken(token, "/dashboard", extra)).text();
-    expect(page).toContain('type="password"');
-    expect(page).not.toContain(SETTINGS_URL);
-
-    const testing = await withToken(token, "/dashboard/testing", extra);
-    expect(testing.status).toBe(302);
-    expect(testing.headers.get("location")).toBe("/dashboard");
-  }
-  // The same cookie on its own still works, so it really was the token that was judged.
-  expect((await call("/api/messages", { cookie })).status).toBe(200);
 });
 
 test("unknown, malformed and empty tokens are refused, even next to a good login cookie", async () => {

@@ -2,16 +2,17 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
-import { startChatPage } from "./chat-page";
-import type { BotActions } from "./platform/bot-actions";
-import { db, runMigrations } from "./platform/db";
-import { clips, languages } from "./features/language-game/models/schema";
+import { startWebServer } from "../../../platform/web/server";
+import type { BotActions } from "../../../platform/bot-actions";
+import { db, runMigrations } from "../../../platform/db";
+import { languageGame } from "../index";
+import { clips, languages } from "../models/schema";
 
 const LANGUAGE = "Zz Upload Test";
 const mp3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]);
 const actions = {} as BotActions;
 const saved = { username: process.env.ADMIN_USERNAME, password: process.env.ADMIN_PASSWORD };
-let server: ReturnType<typeof startChatPage>;
+let server: ReturnType<typeof startWebServer>;
 let base = "";
 let cookie = "";
 
@@ -26,7 +27,7 @@ beforeAll(async () => {
   await runMigrations();
   process.env.ADMIN_USERNAME = "test-admin";
   process.env.ADMIN_PASSWORD = "test-password";
-  server = startChatPage(0, actions);
+  server = startWebServer(0, actions, [languageGame]);
   base = `http://127.0.0.1:${server.port}`;
   const login = await fetch(base + "/dashboard/login", {
     method: "POST",
