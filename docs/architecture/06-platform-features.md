@@ -8,7 +8,7 @@ Think of a building with shops in it. The building has the front door, the lifts
 
 The language game is one shop. `/ping` is a tiny kiosk next to it. Later, more shops will move in, like one that keeps track of how long people spend in voice channels.
 
-The building is `src/platform/`: the Discord client, the voice connection, the web server, the database and the logs. The shops are `src/features/<name>/`. Inside each shop it's the same Layered MVC from proposal 01: `models/` is the kitchen, controllers are the waiters, views are the plates.
+The building is `src/platform/`: the Discord client, the voice connection, the web server, the database and the logs. The shops are `src/features/<name>/`. Inside each shop it's the same Layered MVC from [proposal 01](archive/01-layered.md): `models/` is the kitchen, controllers are the waiters, views are the plates.
 
 The house rules are short. The building never walks into a shop. Shops never walk into each other. And the loudspeaker has one microphone, so only one shop can use it at a time. The teacher chose this shape. It builds on 01, so most of 01's reasoning still holds inside each feature.
 
