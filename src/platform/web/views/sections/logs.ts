@@ -2,17 +2,15 @@ import type { DashboardSection } from "../../../feature";
 
 // The bot's recent log, with the numbers features add to it, like the game's clip count.
 export const logsSection: DashboardSection = {
-  css: `  #clipCount { margin: 0 0 8px; font-weight: 600; }
-  #clipCount.none { color: var(--error); }
-  #logs { max-height: 50vh; overflow-y: auto; font: 13px/1.4 ui-monospace, monospace; }
-  .log { padding: 6px 0; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .log.bad { color: var(--error); }
-  .log time { display: block; color: var(--muted); }`,
-  html: `<section id="logsSection">
-  <h2>What happened</h2>
-  <p id="clipCount" role="status"></p>
-  <p class="hint">The bot's recent log, newest first. It starts again when the bot restarts.</p>
-  <div id="logs"></div>
+  css: `  #logs { max-height: 50vh; }
+  #logs > li { white-space: pre-wrap; }`,
+  html: `<section id="logsSection" class="card">
+<div class="card-body">
+  <h2 class="fs-xl mb-0">What happened</h2>
+  <p id="clipCount" class="fw-semibold mb-0" role="status"></p>
+  <p class="fg-2 mb-0">The bot's recent log, newest first. It starts again when the bot restarts.</p>
+  <ol id="logs" class="list-group overflow-y-auto font-monospace fs-sm mb-0"></ol>
+</div>
 </section>`,
   script: `  const clipCount = document.getElementById("clipCount");
   const logsBox = document.getElementById("logs");
@@ -27,13 +25,26 @@ export const logsSection: DashboardSection = {
     clipCount.textContent = clips === 0
       ? "No clips imported, so games can't start."
       : clips + " clips in " + languages + " languages.";
-    clipCount.className = clips === 0 ? "none" : "";
+    clipCount.className = clips === 0 ? "fw-semibold fg-danger mb-0" : "fw-semibold mb-0";
     logsBox.replaceChildren(...logs.reverse().map((entry) => {
-      const row = document.createElement("div");
-      row.className = entry.level === "error" ? "log bad" : "log";
+      const row = document.createElement("li");
+      row.className = "list-group-item text-break";
       const time = document.createElement("time");
+      time.className = "d-block fg-3";
       time.textContent = new Date(entry.time).toLocaleString();
-      row.append(time, entry.text);
+      row.append(time);
+      // An error is a tinted badge with the word in it, as well as red text.
+      if (entry.level === "error") {
+        const badge = document.createElement("span");
+        badge.className = "badge badge-subtle theme-danger me-2";
+        badge.textContent = "Error";
+        const text = document.createElement("span");
+        text.className = "fg-danger";
+        text.textContent = entry.text;
+        row.append(badge, text);
+      } else {
+        row.append(entry.text);
+      }
       return row;
     }));
   }

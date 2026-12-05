@@ -2,39 +2,47 @@ import type { DashboardSection } from "../../../../../platform/feature";
 
 // The game timings form. It loads and saves through /api/admin/settings.
 export const timingsSection: DashboardSection = {
-  css: `  .problem { display: block; color: var(--error); }
-  .problem:empty { display: none; }
-  #note { margin: 0 0 12px; color: var(--muted); }
-  #summary { padding: 12px 0; border-top: 1px solid var(--line); }
-  #status { margin: 8px 0 0; color: var(--accent); font-weight: 600; }`,
-  html: `<p id="note">Changes apply from the next game. A game that's already running keeps the settings it started with.</p>
-<p id="loading" role="status">Loading...</p>
-<form id="form" novalidate hidden>
-  <label class="field"><span>Countdown before each round (seconds)</span>
-    <span class="hint">Before every round, including the first. 0 to 60.</span>
-    <input id="countdownSeconds" type="number" inputmode="numeric" min="0" max="60" step="1">
-    <span class="problem" id="countdownSeconds-problem" role="alert"></span></label>
-  <label class="field"><span>When answers open</span>
-    <select id="answersOpen">
+  html: `<section id="timingsSection" class="card">
+<div class="card-body">
+<h2 class="fs-xl mb-0">Game timings</h2>
+<p id="note" class="fg-2 mb-0">Changes apply from the next game. A game that's already running keeps the settings it started with.</p>
+<p id="loading" class="mb-0" role="status">Loading...</p>
+<form id="form" class="vstack gap-5" novalidate hidden>
+  <div class="form-field">
+    <label class="form-label" for="countdownSeconds">Countdown before each round (seconds)</label>
+    <input id="countdownSeconds" class="form-control" type="number" inputmode="numeric" min="0" max="60" step="1" aria-describedby="countdownSeconds-hint">
+    <small class="form-text" id="countdownSeconds-hint">Before every round, including the first. 0 to 60.</small>
+    <div class="invalid-feedback" id="countdownSeconds-problem" role="alert"></div>
+  </div>
+  <div class="form-field">
+    <label class="form-label" for="answersOpen">When answers open</label>
+    <select id="answersOpen" class="form-control">
       <option value="during">The moment the clip starts</option>
       <option value="after">When the clip ends</option>
     </select>
-    <span class="problem" id="answersOpen-problem" role="alert"></span></label>
-  <label class="field"><span>Answer time (seconds)</span>
-    <span class="hint">5 to 300.</span>
-    <input id="answerSeconds" type="number" inputmode="numeric" min="5" max="300" step="1">
-    <span class="problem" id="answerSeconds-problem" role="alert"></span></label>
-  <label class="field"><span>When the answer time starts</span>
-    <select id="timerStart">
+    <div class="invalid-feedback" id="answersOpen-problem" role="alert"></div>
+  </div>
+  <div class="form-field">
+    <label class="form-label" for="answerSeconds">Answer time (seconds)</label>
+    <input id="answerSeconds" class="form-control" type="number" inputmode="numeric" min="5" max="300" step="1" aria-describedby="answerSeconds-hint">
+    <small class="form-text" id="answerSeconds-hint">5 to 300.</small>
+    <div class="invalid-feedback" id="answerSeconds-problem" role="alert"></div>
+  </div>
+  <div class="form-field">
+    <label class="form-label" for="timerStart">When the answer time starts</label>
+    <select id="timerStart" class="form-control">
       <option value="answers-open">The moment answers open</option>
       <option value="clip-end">When the clip ends</option>
     </select>
-    <span class="problem" id="timerStart-problem" role="alert"></span></label>
-  <p id="summary"></p>
-  <button id="save">Save</button>
-  <p id="status" role="status" hidden></p>
-  <p id="error" role="alert" hidden></p>
-</form>`,
+    <div class="invalid-feedback" id="timerStart-problem" role="alert"></div>
+  </div>
+  <p id="summary" class="alert mb-0"></p>
+  <div><button id="save" class="btn-solid theme-primary">Save</button></div>
+  <p id="status" class="alert theme-success mb-0" role="status" hidden></p>
+  <p id="error" class="alert theme-danger mb-0" role="alert" hidden></p>
+</form>
+</div>
+</section>`,
   script: `  const form = document.getElementById("form");
   const loading = document.getElementById("loading");
   const save = document.getElementById("save");
@@ -57,6 +65,7 @@ export const timingsSection: DashboardSection = {
   function showProblems(problems) {
     for (const name of Object.keys(fields)) {
       document.getElementById(name + "-problem").textContent = problems[name] ?? "";
+      fields[name].classList.toggle("is-invalid", Boolean(problems[name]));
     }
   }
 

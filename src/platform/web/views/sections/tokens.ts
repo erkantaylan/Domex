@@ -2,35 +2,26 @@ import type { DashboardSection } from "../../../feature";
 
 // Making, listing and revoking admin tokens.
 export const tokensSection: DashboardSection = {
-  css: `  #tokenForm { display: flex; gap: 8px; margin-top: 8px; }
-  #tokenName { flex: 1; min-width: 0; }
-  #newToken { margin-top: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-  #newToken > div { display: flex; gap: 8px; margin-top: 4px; }
-  #newTokenValue { flex: 1; min-width: 0; }
-  #copyStatus { margin: 8px 0 0; color: var(--accent); font-weight: 600; }
-  #copyStatus:empty, #tokenError:empty { display: none; }
-  #tokenError { margin: 8px 0 0; color: var(--error); }
-  #tokenList { margin-top: 12px; }
-  .token { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .token > div { min-width: 0; overflow-wrap: anywhere; }
-  .token strong { display: block; }`,
-  html: `<section id="tokensSection">
-  <h2>Tokens</h2>
-  <p class="hint">A token lets an agent use the admin API for 7 days: game timings, the log and clips. It can't make tokens, post as the bot or use voice.</p>
-  <form id="tokenForm" novalidate>
-    <input id="tokenName" maxlength="40" autocomplete="off" placeholder="Name, like my laptop agent" aria-label="Token name">
-    <button id="makeToken">Make a token</button>
+  css: `  #copyStatus:empty { display: none; }`,
+  html: `<section id="tokensSection" class="card">
+<div class="card-body">
+  <h2 class="fs-xl mb-0">Tokens</h2>
+  <p class="fg-2 mb-0">A token lets an agent use the admin API for 7 days: game timings, the log and clips. It can't make tokens, post as the bot or use voice.</p>
+  <form id="tokenForm" class="d-flex flex-wrap gap-2" novalidate>
+    <input id="tokenName" class="form-control flex-grow-1 w-auto min-w-0" maxlength="40" autocomplete="off" placeholder="Name, like my laptop agent" aria-label="Token name">
+    <button id="makeToken" class="btn-solid theme-primary">Make a token</button>
   </form>
-  <p id="tokenError" role="alert"></p>
-  <div id="newToken" hidden>
-    <span class="hint">Your new token. It won't be shown again, so copy it now.</span>
-    <div>
-      <input id="newTokenValue" type="password" readonly autocomplete="off" aria-label="New token">
-      <button type="button" id="copyToken">Copy</button>
+  <p id="tokenError" class="alert theme-danger mb-0" role="alert"></p>
+  <div id="newToken" class="alert theme-warning flex-column align-items-stretch gap-2" hidden>
+    <label for="newTokenValue">Your new token. It won't be shown again, so copy it now.</label>
+    <div class="d-flex gap-2">
+      <input id="newTokenValue" class="form-control flex-grow-1 w-auto min-w-0" type="password" readonly autocomplete="off">
+      <button type="button" id="copyToken" class="btn-solid theme-primary">Copy</button>
     </div>
-    <p id="copyStatus" role="status"></p>
+    <p id="copyStatus" class="fw-semibold mb-0" role="status"></p>
   </div>
-  <div id="tokenList"></div>
+  <ul id="tokenList" class="list-group mb-0"></ul>
+</div>
 </section>`,
   script: `  const tokenForm = document.getElementById("tokenForm");
   const tokenName = document.getElementById("tokenName");
@@ -59,26 +50,29 @@ export const tokensSection: DashboardSection = {
     }
     const { tokens } = await response.json();
     if (tokens.length === 0) {
-      const empty = document.createElement("p");
-      empty.className = "hint";
+      const empty = document.createElement("li");
+      empty.className = "list-group-item fg-3";
       empty.textContent = "No tokens yet.";
       tokenList.replaceChildren(empty);
       return;
     }
     tokenList.replaceChildren(...tokens.map((token) => {
-      const row = document.createElement("div");
-      row.className = "token";
+      const row = document.createElement("li");
+      row.className = "list-group-item d-flex align-items-center justify-content-between gap-3";
       const text = document.createElement("div");
+      text.className = "min-w-0 text-break";
       const name = document.createElement("strong");
+      name.className = "d-block";
       name.textContent = token.name;
       const line = document.createElement("span");
-      line.className = "hint";
+      line.className = "d-block fs-sm fg-3";
       line.textContent = tokenLine(token);
       text.append(name, line);
       row.append(text);
       if (token.status === "active") {
         const revoke = document.createElement("button");
         revoke.type = "button";
+        revoke.className = "btn-outline theme-danger btn-sm";
         revoke.textContent = "Revoke";
         revoke.addEventListener("click", () => revokeToken(token.id, revoke));
         row.append(revoke);

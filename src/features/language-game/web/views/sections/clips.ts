@@ -2,13 +2,16 @@ import type { DashboardSection } from "../../../../../platform/feature";
 
 // Uploading a folder of clips, one MP3 at a time, skipping the ones already on the server.
 export const clipsSection: DashboardSection = {
-  css: `  #clipFolder { width: 100%; box-sizing: border-box; margin-top: 8px; }
-  #uploadStatus { margin: 8px 0 0; font-weight: 600; overflow-wrap: anywhere; }`,
-  html: `<section id="uploadSection">
-  <h2>Upload clips</h2>
-  <p class="hint">Pick a folder that has one folder per language, with MP3 files inside. Clips already on the server are skipped, so you can run it again if it stops. Keep this page open while it runs.</p>
-  <input id="clipFolder" type="file" webkitdirectory multiple aria-label="Clips folder">
-  <p id="uploadStatus" role="status"></p>
+  html: `<section id="uploadSection" class="card">
+<div class="card-body">
+  <h2 class="fs-xl mb-0">Upload clips</h2>
+  <div class="form-field">
+    <label class="form-label" for="clipFolder">Clips folder</label>
+    <input id="clipFolder" class="form-control" type="file" webkitdirectory multiple aria-describedby="clipFolderHint">
+    <small class="form-text" id="clipFolderHint">Pick a folder that has one folder per language, with MP3 files inside. Clips already on the server are skipped, so you can run it again if it stops. Keep this page open while it runs.</small>
+  </div>
+  <p id="uploadStatus" class="fw-semibold text-break mb-0" role="status"></p>
+</div>
 </section>`,
   script: `  const clipFolder = document.getElementById("clipFolder");
   const uploadStatus = document.getElementById("uploadStatus");

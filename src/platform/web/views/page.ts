@@ -20,7 +20,9 @@ export const dashboardLinks: NavLink[] = [...publicLinks, { href: "/dashboard", 
 export const adminLinks: NavLink[] = [...dashboardLinks, { href: "/dashboard/testing", label: "Testing" }];
 
 // The little Bootstrap doesn't do. The owner's rule: no accent edges, so states are a background tint plus words.
-const sharedCss = `  .alert:empty { display: none; }`;
+const sharedCss = `  .alert:empty { display: none; }
+  /* Bootstrap 6.0.0-alpha.2 swaps in the light select arrow only under data-bs-theme="dark", not when following the system. */
+  @media (prefers-color-scheme: dark) { :root:not([data-bs-theme="light"]) select.form-control { background-image: var(--bs-control-select-bg-dark); } }`;
 
 type PageOptions = {
   title: string;
