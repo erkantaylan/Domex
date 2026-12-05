@@ -9,6 +9,8 @@ import { done, html, privateJson, redirect } from "./respond";
 // Players log in with Discord. The platform keeps who they are; features ask through the "player" who.
 const DISCORD_API = "https://discord.com/api/v10";
 const STATE_COOKIE = "lj_login_state";
+// Where to send the player after logging in, like /play. Home when there's none.
+const NEXT_COOKIE = "lj_login_next";
 const SESSION_COOKIE = "lj_session";
 const STATE_SECONDS = 10 * 60;
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
@@ -68,11 +70,19 @@ function messagePage(status: number, message: string, setCookie?: string) {
   return html(body, status, { "cache-control": "no-store", ...(setCookie ? { "set-cookie": setCookie } : {}) });
 }
 
+// Only a plain path on this site, so a login link can't send the player to another website.
+function safeNext(value: string | null) {
+  return value && /^\/[A-Za-z0-9_\-/]*$/.test(value) && !value.startsWith("//") ? value : null;
+}
+
 function startLogin(request: Request, settings: AuthSettings) {
   if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
+  const next = safeNext(new URL(request.url).searchParams.get("next"));
   // The state cookie has to land on the address Discord will send the player back to.
   // Host only: behind the tunnel this server sees http even when the public address is https.
-  if (new URL(request.url).host !== new URL(settings.publicOrigin).host) return redirect(`${settings.publicOrigin}/auth/login`);
+  if (new URL(request.url).host !== new URL(settings.publicOrigin).host) {
+    return redirect(`${settings.publicOrigin}/auth/login${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+  }
 
   const state = randomBytes(32).toString("base64url");
   const authorize = new URL("https://discord.com/oauth2/authorize");
@@ -83,7 +93,9 @@ function startLogin(request: Request, settings: AuthSettings) {
     state,
     redirect_uri: `${settings.publicOrigin}/auth/callback`,
   }).toString();
-  return redirect(authorize.toString(), [cookie(STATE_COOKIE, state, STATE_SECONDS, "/auth", settings.secure)]);
+  const cookies = [cookie(STATE_COOKIE, state, STATE_SECONDS, "/auth", settings.secure)];
+  if (next) cookies.push(cookie(NEXT_COOKIE, next, STATE_SECONDS, "/auth", settings.secure));
+  return redirect(authorize.toString(), cookies);
 }
 
 // Trades the one-time code for who this person is. Discord's token is used once and then forgotten.
@@ -126,6 +138,8 @@ async function askDiscordWhoItIs(code: string, settings: AuthSettings, fetcher: 
 async function callback(request: Request, settings: AuthSettings, fetcher: Fetcher) {
   if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
   const clearState = cookie(STATE_COOKIE, "", 0, "/auth", settings.secure);
+  const next = safeNext(readCookie(request, NEXT_COOKIE));
+  const clearNext = next ? [cookie(NEXT_COOKIE, "", 0, "/auth", settings.secure)] : [];
   const params = new URL(request.url).searchParams;
   const expected = readCookie(request, STATE_COOKIE);
   const state = params.get("state");
@@ -134,7 +148,7 @@ async function callback(request: Request, settings: AuthSettings, fetcher: Fetch
   }
 
   // The player pressed Cancel on Discord's page.
-  if (params.has("error")) return redirect("/", [clearState]);
+  if (params.has("error")) return redirect(next ?? "/", [clearState, ...clearNext]);
 
   const code = params.get("code");
   if (!code) return messagePage(400, "Discord didn't finish the login. Please try again.", clearState);
@@ -150,7 +164,7 @@ async function callback(request: Request, settings: AuthSettings, fetcher: Fetch
     displayName: user.name,
     expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000),
   });
-  return redirect("/", [clearState, cookie(SESSION_COOKIE, sessionId, SESSION_SECONDS, "/", settings.secure)]);
+  return redirect(next ?? "/", [clearState, ...clearNext, cookie(SESSION_COOKIE, sessionId, SESSION_SECONDS, "/", settings.secure)]);
 }
 
 async function logout(request: Request, settings: AuthSettings) {

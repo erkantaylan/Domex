@@ -8,6 +8,7 @@ import { closeLeftoverGames } from "./models/game";
 import { clipRoutes } from "./web/controllers/clips";
 import { historyRoutes } from "./web/controllers/history";
 import { languageRoutes } from "./web/controllers/languages";
+import { playRoutes } from "./web/controllers/play";
 import { settingsRoutes } from "./web/controllers/settings";
 import { clipsSection } from "./web/views/sections/clips";
 import { timingsSection } from "./web/views/sections/timings";
@@ -19,7 +20,8 @@ export const languageGame: Feature = {
   buttons: [easyButtons],
   // Typed guesses in normal mode.
   onMessage: onGuessMessage,
-  routes: [...settingsRoutes, ...clipRoutes, ...historyRoutes, ...languageRoutes],
+  // playRoutes: the solo game on the website, /play.
+  routes: [...settingsRoutes, ...clipRoutes, ...historyRoutes, ...languageRoutes, ...playRoutes],
   // The timings form and the clip upload on the dashboard.
   sections: [timingsSection, clipsSection],
   // The clip count shown above the dashboard's log.

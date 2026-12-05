@@ -189,3 +189,31 @@ test("logout from another website is refused and the session survives", async ()
     await db.delete(sessions).where(eq(sessions.idHash, hash("test-csrf-session")));
   }
 });
+
+test("login can send the player back to a page on this site, and only to one", async () => {
+  const login = await request(get("/auth/login?next=/play"));
+  const state = new URL(login.headers.get("location")!).searchParams.get("state")!;
+  const nextCookie = login.headers.getSetCookie().find((value) => value.startsWith("lj_login_next="))!;
+  expect(nextCookie).toStartWith("lj_login_next=/play;");
+  expect(nextCookie).toContain("Path=/auth");
+
+  // Opened on another address, the page to come back to is kept on the way.
+  const elsewhere = await request(new Request("http://127.0.0.1:3100/auth/login?next=/play"));
+  expect(elsewhere.headers.get("location")).toBe(`${ORIGIN}/auth/login?next=%2Fplay`);
+
+  for (const bad of ["https://evil.invalid", "//evil.invalid", "/\\evil.invalid", "javascript:alert(1)"]) {
+    const response = await request(get(`/auth/login?next=${encodeURIComponent(bad)}`));
+    expect(response.headers.getSetCookie().join()).not.toContain("lj_login_next=");
+  }
+
+  const discord: Fetcher = async (url) =>
+    url.endsWith("/oauth2/token") ? Response.json({ access_token: "a" }) : Response.json({ id: NEW_USER, username: "n" });
+  const back = await request(get(`/auth/callback?code=c&state=${state}`, `lj_login_state=${state}; lj_login_next=/play`), SETTINGS, discord);
+  expect(back.headers.get("location")).toBe("/play");
+  expect(back.headers.getSetCookie().join()).toContain("lj_login_next=; Max-Age=0");
+
+  const cancelled = await request(get("/auth/callback?error=access_denied&state=s", "lj_login_state=s; lj_login_next=/play"));
+  expect(cancelled.headers.get("location")).toBe("/play");
+  const tampered = await request(get("/auth/callback?error=access_denied&state=s", "lj_login_state=s; lj_login_next=//evil.invalid"));
+  expect(tampered.headers.get("location")).toBe("/");
+});

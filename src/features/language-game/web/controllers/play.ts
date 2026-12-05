@@ -1,0 +1,161 @@
+import type { Caller, Route } from "../../../../platform/feature";
+import { readBody } from "../../../../platform/web/read-body";
+import { html, methodNotAllowed, privateJson } from "../../../../platform/web/respond";
+import {
+  answerSoloRound,
+  currentSoloGame,
+  nextSoloRound,
+  skipSoloRound,
+  soloClipPath,
+  SOLO_ROUNDS,
+  SoloGameError,
+  startSoloGame,
+  type SoloProblem,
+  type SoloState,
+} from "../../models/solo-game";
+import { playPage } from "../views/play";
+
+// The solo game on the website. Whose game it is comes only from the login: a game id of
+// someone else's game answers 404, the same as one that doesn't exist.
+
+const PROBLEMS: Record<SoloProblem, [number, string]> = {
+  "not-found": [404, "That game wasn't found."],
+  "not-enough-clips": [409, "There aren't enough languages with clips to play yet. It needs clips in 10 languages."],
+  "game-over": [409, "This game is over."],
+  "not-current": [409, "That isn't the clip being played."],
+  "already-answered": [409, "You already answered this clip."],
+  "not-an-option": [400, "That answer isn't one of the buttons."],
+  "round-open": [409, "Answer this clip first."],
+  "too-late": [409, "Time ran out for this clip."],
+};
+
+const MAX_ID = 2_147_483_647;
+
+// The clip's address has only the game and the round in it, never the language or the file.
+export function audioUrl(gameId: number, round: number) {
+  return `/api/play/audio?game=${gameId}&round=${round}`;
+}
+
+function forPage(state: SoloState | null) {
+  if (!state) return { game: null };
+  const round = state.round && { ...state.round, audio: audioUrl(state.id, state.round.number) };
+  return { game: { ...state, round } };
+}
+
+// Runs a game action and answers with the game as the page may see it, or with what went wrong.
+async function respond(action: () => Promise<SoloState | null>) {
+  try {
+    return privateJson(forPage(await action()));
+  } catch (error) {
+    if (!(error instanceof SoloGameError)) throw error;
+    const [status, message] = PROBLEMS[error.problem];
+    return privateJson({ error: message, problem: error.problem }, status);
+  }
+}
+
+function wholeNumber(value: unknown, max: number) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max ? value : null;
+}
+
+const badRequest = () => privateJson({ error: "That request wasn't understood." }, 400);
+
+// The body of a POST: { game, round, option }, each only when the action needs it.
+async function readAction(request: Request, need: { round?: boolean; option?: boolean }) {
+  const body = await readBody(request);
+  if (!body || typeof body !== "object") return null;
+  const { game, round, option } = body as Record<string, unknown>;
+  const gameId = wholeNumber(game, MAX_ID);
+  const number = need.round ? wholeNumber(round, SOLO_ROUNDS) : 0;
+  const picked = need.option ? (typeof option === "string" && option.length > 0 && option.length <= 200 ? option : null) : "";
+  if (gameId === null || number === null || picked === null) return null;
+  return { gameId, number, picked };
+}
+
+const playerId = (caller: Caller) => caller.player!.id;
+
+async function answer(request: Request, caller: Caller) {
+  const action = await readAction(request, { round: true, option: true });
+  if (!action) return badRequest();
+  return respond(() => answerSoloRound(action.gameId, playerId(caller), action.number, action.picked));
+}
+
+async function skip(request: Request, caller: Caller) {
+  const action = await readAction(request, { round: true });
+  if (!action) return badRequest();
+  return respond(() => skipSoloRound(action.gameId, playerId(caller), action.number));
+}
+
+async function next(request: Request, caller: Caller) {
+  const action = await readAction(request, {});
+  if (!action) return badRequest();
+  return respond(() => nextSoloRound(action.gameId, playerId(caller)));
+}
+
+// Bytes "start-end" of a file, for the audio element: it asks for parts of the clip to seek and loop.
+function byteRange(header: string | null, size: number) {
+  const match = header?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!match || (!match[1] && !match[2])) return null;
+  let start: number;
+  let end: number;
+  if (!match[1]) {
+    // "bytes=-500": the last 500 bytes.
+    start = Math.max(0, size - Number(match[2]));
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  }
+  return start <= end && start < size ? { start, end } : "unsatisfiable";
+}
+
+// The clip of one of the player's own rounds. The headers say nothing about the file: no name, no path.
+async function audio(request: Request, caller: Caller) {
+  const params = new URL(request.url).searchParams;
+  const gameId = /^\d{1,10}$/.test(params.get("game") ?? "") ? wholeNumber(Number(params.get("game")), MAX_ID) : null;
+  const number = /^\d{1,2}$/.test(params.get("round") ?? "") ? wholeNumber(Number(params.get("round")), SOLO_ROUNDS) : null;
+  if (gameId === null || number === null) return badRequest();
+
+  let filePath: string;
+  try {
+    filePath = await soloClipPath(gameId, playerId(caller), number);
+  } catch (error) {
+    if (error instanceof SoloGameError) return privateJson({ error: PROBLEMS[error.problem][1] }, 404);
+    throw error;
+  }
+  const file = Bun.file(filePath);
+  if (!(await file.exists())) return privateJson({ error: "This clip's file is missing." }, 404);
+
+  const size = file.size;
+  const headers: Record<string, string> = {
+    "content-type": "audio/mpeg",
+    "cache-control": "private, no-store",
+    "accept-ranges": "bytes",
+    "x-content-type-options": "nosniff",
+  };
+  const range = byteRange(request.headers.get("range"), size);
+  if (range === "unsatisfiable") {
+    return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${size}` } });
+  }
+  if (range) {
+    const part = await file.slice(range.start, range.end + 1).arrayBuffer();
+    return new Response(part, {
+      status: 206,
+      headers: { ...headers, "content-range": `bytes ${range.start}-${range.end}/${size}` },
+    });
+  }
+  return new Response(await file.arrayBuffer(), { headers });
+}
+
+export const playRoutes: Route[] = [
+  // The page itself is open to anyone: it shows a login button when nobody is logged in.
+  { method: "GET", path: "/play", who: "anyone", handle: () => html(playPage, 200, { "cache-control": "no-store" }) },
+  { method: "GET", path: "/api/play/state", who: "player", handle: (_request, caller) => respond(() => currentSoloGame(playerId(caller))) },
+  { method: "POST", path: "/api/play/start", who: "player", handle: (_request, caller) => respond(() => startSoloGame(playerId(caller))) },
+  { method: "POST", path: "/api/play/answer", who: "player", handle: answer },
+  { method: "POST", path: "/api/play/skip", who: "player", handle: skip },
+  { method: "POST", path: "/api/play/next", who: "player", handle: next },
+  { method: "GET", path: "/api/play/audio", who: "player", handle: audio },
+  ...["/api/play/state", "/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next", "/api/play/audio"].map(
+    (path): Route => ({ method: "ANY", path, who: "player", handle: methodNotAllowed }),
+  ),
+];
