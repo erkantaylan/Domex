@@ -6,7 +6,7 @@ The language game: `/game start` and `/game stop`, typed guesses in normal mode,
 
 - `models/`: rules and data only. `game.ts` runs Discord games, `solo-game.ts` runs web solo games, `picking.ts` picks clips and buttons for both, `schema.ts` has the tables, plus `settings.ts`, `clips.ts`, `history.ts`. May use `platform/db` and `platform/logs`. Never discord.js, `@discordjs/voice`, its own `discord/` or `web/`, or `platform/discord`, `platform/voice`, `platform/web`.
 - `discord/controllers/`: the command, guess and button handlers. `discord/views/`: every word the bot says (`game-messages.ts`) and the easy round's buttons (`easy-round.ts`).
-- `web/controllers/`: the routes. `web/views/sections/`: the dashboard sections. `web/views/play.ts`: the `/play` page.
+- `web/controllers/`: the routes. Each checks what comes in with its own Zod schema, kept in the same file; `settings.ts` has `checkSettings`, which files each problem under the setting's name for the dashboard. The limits themselves stay in `models/settings.ts`. `web/views/sections/`: the dashboard sections. `web/views/play.ts`: the `/play` page.
 - `discord/` and `web/` never import each other. No other feature is imported. `src/imports.test.ts` checks this.
 
 ## How the game talks

@@ -24,7 +24,7 @@ Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test
 
 ## How to add
 
-- A platform route: add it to the list in `allRoutes` in `web/server.ts`. Each route has a `method` (`GET`, `POST` or `ANY`), an exact `path` and a `who` (`anyone`, `player`, `admin`, `admin-or-token`). The server checks `who` before `handle` runs, so the handler doesn't check again.
+- A platform route: add it to the list in `allRoutes` in `web/server.ts`. Each route has a `method` (`GET`, `POST` or `ANY`), an exact `path` and a `who` (`anyone`, `player`, `admin`, `admin-or-token`). The server checks `who` before `handle` runs, so the handler doesn't check again. Check the body or query string with a small Zod schema in the same file, with `safeParse`, and answer with the same status and message as before when it doesn't fit.
 - A platform dashboard section: a `DashboardSection` in `web/views/sections/`, added in `web/dashboard.ts`. It has `html`, `css` and `script` strings. All scripts share one `<script>`, so names must not clash. Each section is a Bootstrap card (`<section class="card"><div class="card-body">`). Its `css` should only style that section, and stay short; shared looks stay in `web/views/page.ts`.
 - A table that belongs to the whole bot: `db/schema.ts`, then `bunx drizzle-kit generate` and `bun run db:check`.
 
@@ -36,3 +36,4 @@ Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test
 - Two places still know game things: the home page (`web/views/home.ts`) calls the game's routes by name and links to `/play`, and the testing page's random clip in `voice/voice.ts` reads the clips folder, `assets/`. That's a known leftover, not a pattern to copy.
 - Player login can send the player back to a page: `/auth/login?next=/play`. Only a plain path on this site is accepted; anything else goes to `/`.
 - Never log secrets: `logs/logs.ts` redacts settings, but don't rely on it.
+- Settings from the environment: only `config.ts` reads `process.env`, through one Zod schema. A new setting goes in that schema and in `.env.example`, and a secret one in `SECRET_SETTINGS` too. It's read on every call, not once, because the tests change settings while the server runs.

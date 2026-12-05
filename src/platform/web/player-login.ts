@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lte } from "drizzle-orm";
+import { z } from "zod";
 import type { Player, Route } from "../feature";
 import { playerLoginSettings } from "../config";
 import { db } from "../db";
@@ -76,9 +77,19 @@ function messagePage(status: number, message: string, setCookie?: string) {
 }
 
 // Only a plain path on this site, so a login link can't send the player to another website.
+const nextPath = z
+  .string()
+  .regex(/^\/[A-Za-z0-9_\-/]*$/)
+  .refine((path) => !path.startsWith("//"));
+
 function safeNext(value: string | null) {
-  return value && /^\/[A-Za-z0-9_\-/]*$/.test(value) && !value.startsWith("//") ? value : null;
+  const parsed = nextPath.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
+
+// The parts of Discord's two answers that are used. Anything else in them is ignored.
+const discordToken = z.object({ access_token: z.string() });
+const discordUser = z.object({ id: z.string(), username: z.string().optional(), global_name: z.string().nullish() });
 
 function startLogin(request: Request, settings: AuthSettings) {
   if (!settings.ready) return messagePage(503, "Login isn't set up yet.");
@@ -121,8 +132,7 @@ async function askDiscordWhoItIs(code: string, settings: AuthSettings, fetcher: 
       signal: AbortSignal.timeout(10_000),
     });
     if (!tokenResponse.ok) throw new Error();
-    const { access_token: accessToken } = (await tokenResponse.json()) as { access_token?: unknown };
-    if (typeof accessToken !== "string") throw new Error();
+    const { access_token: accessToken } = discordToken.parse(await tokenResponse.json());
 
     step = "user request";
     const userResponse = await fetcher(`${DISCORD_API}/users/@me`, {
@@ -130,9 +140,10 @@ async function askDiscordWhoItIs(code: string, settings: AuthSettings, fetcher: 
       signal: AbortSignal.timeout(10_000),
     });
     if (!userResponse.ok) throw new Error();
-    const user = (await userResponse.json()) as { id?: unknown; username?: unknown; global_name?: unknown };
+    const user = discordUser.parse(await userResponse.json());
+    // The display name when there is one, otherwise the username.
     const name = user.global_name || user.username;
-    if (typeof user.id !== "string" || typeof name !== "string") throw new Error();
+    if (name === undefined) throw new Error();
     return { id: user.id, name };
   } catch {
     console.error(`Discord login failed at the ${step}.`);

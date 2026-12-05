@@ -6,7 +6,8 @@ import { db, runMigrations } from "../../../platform/db";
 import { sessions } from "../../../platform/db/schema";
 import { languageGame } from "../index";
 import { gameSettings } from "../models/schema";
-import { checkSettings, DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "../models/settings";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "../models/settings";
+import { checkSettings } from "./controllers/settings";
 
 // The game's settings route behind the platform's admin login, through the real server, so the
 // same-origin check is part of what's tested. Discord is faked. The login on its own is tested in

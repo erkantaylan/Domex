@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 import type { Admin, Route } from "../feature";
 import { adminLoginSettings } from "../config";
 import { tokenName } from "./admin-tokens";
@@ -130,6 +131,9 @@ function refusedForSeconds(bucket: string, now: number) {
   return Math.ceil((times[0]! + FAILURE_WINDOW_MS - now) / 1000);
 }
 
+// What the login form sends. Other fields are ignored.
+const loginForm = z.object({ username: z.string(), password: z.string() });
+
 function tooManyTries(seconds: number) {
   return privateJson({ error: "Too many wrong tries. Try again later." }, 429, { "retry-after": String(seconds) });
 }
@@ -141,10 +145,9 @@ export async function login(request: Request, settings: AdminSettings = readAdmi
   const earlyRefusal = refusedForSeconds(bucketFor(client, Date.now()), Date.now());
   if (earlyRefusal > 0) return tooManyTries(earlyRefusal);
 
-  const body = (await readBody(request)) as { username?: unknown; password?: unknown } | null;
-  if (typeof body?.username !== "string" || typeof body.password !== "string") {
-    return privateJson({ error: "Bad request" }, 400);
-  }
+  const form = loginForm.safeParse(await readBody(request));
+  if (!form.success) return privateJson({ error: "Bad request" }, 400);
+  const { username, password } = form.data;
 
   // From here to the end nothing waits, so tries sent at the same moment can't slip past the count.
   const now = Date.now();
@@ -153,8 +156,8 @@ export async function login(request: Request, settings: AdminSettings = readAdmi
   if (refusal > 0) return tooManyTries(refusal);
 
   // Both are always compared, so the timing can't show that the username alone was right.
-  const usernameRight = sameSecret(body.username, settings.username);
-  const passwordRight = sameSecret(body.password, settings.password);
+  const usernameRight = sameSecret(username, settings.username);
+  const passwordRight = sameSecret(password, settings.password);
   if (!usernameRight || !passwordRight) {
     failures.set(bucket, [...recentFailures(bucket, now), now]);
     return privateJson({ error: "Wrong username or password." }, 401);

@@ -1,17 +1,25 @@
+import { z } from "zod";
 import type { Route } from "../../feature";
 import type { BotActions } from "../../bot-actions";
 import { chatLines } from "../../logs/chat-log";
 import { json, notFound } from "../respond";
 
+// A message to post: some text, at most Discord's 2000 characters as .length counts them.
+const message = z.object({
+  channelId: z.string(),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((text) => text.length <= 2000),
+});
+
 // Reading the chats and posting as the bot, from the testing page.
 export function chatRoutes(actions: BotActions): Route[] {
   async function send(request: Request) {
-    const body = (await request.json().catch(() => null)) as { channelId?: unknown; text?: unknown } | null;
-    const text = typeof body?.text === "string" ? body.text.trim() : "";
-    const channelId = body?.channelId;
-    if (!text || text.length > 2000 || typeof channelId !== "string") {
-      return new Response("Bad request", { status: 400 });
-    }
+    const form = message.safeParse(await request.json().catch(() => null));
+    if (!form.success) return new Response("Bad request", { status: 400 });
+    const { channelId, text } = form.data;
     const channels = await actions.listChannels();
     if (!channels.some((channel) => channel.id === channelId)) {
       return new Response("Unknown channel", { status: 400 });

@@ -151,6 +151,29 @@ test("bad input gets a clear 4xx and saves nothing", async () => {
   expect(await guessCount(game.id)).toBe(1);
 });
 
+test("ids past Postgres's integer range are bad requests, and an answer's length counts like .length", async () => {
+  const game = await startGame();
+  const option = game.round.options[0];
+  const notUnderstood = "That request wasn't understood.";
+  const errorOf = async (response: Response) => ((await response.json()) as { error: string }).error;
+
+  const tooBig = await post("/api/play/answer", { game: 2_147_483_648, round: 1, option });
+  expect(tooBig.status).toBe(400);
+  expect(await errorOf(tooBig)).toBe(notUnderstood);
+  for (const query of ["?game=2147483648&round=1", "?game=12345678901&round=1", "?game=1.0&round=1", "?game=+1&round=1"]) {
+    expect((await get("/api/play/audio" + query)).status).toBe(400);
+  }
+
+  // Each emoji is 2 in .length: 100 of them is exactly the limit of 200, 101 is over it.
+  const atLimit = await post("/api/play/answer", { game: game.id, round: 1, option: "😀".repeat(100) });
+  expect(atLimit.status).toBe(400);
+  expect(await errorOf(atLimit)).toBe("That answer isn't one of the buttons.");
+  const overLimit = await post("/api/play/answer", { game: game.id, round: 1, option: "😀".repeat(101) });
+  expect(overLimit.status).toBe(400);
+  expect(await errorOf(overLimit)).toBe(notUnderstood);
+  expect(await guessCount(game.id)).toBe(0);
+});
+
 test("quitting ends the game: the page gets no game back, and none after a reload", async () => {
   const game = await startGame();
   const response = await post("/api/play/quit", { game: game.id });

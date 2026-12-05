@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Caller, Route } from "../../../../platform/feature";
 import { readBody } from "../../../../platform/web/read-body";
 import { html, methodNotAllowed, privateJson } from "../../../../platform/web/respond";
@@ -30,8 +31,6 @@ const PROBLEMS: Record<SoloProblem, [number, string]> = {
   "too-late": [409, "Time ran out for this clip."],
 };
 
-const MAX_ID = 2_147_483_647;
-
 // The clip's address has only the game and the round in it, never the language or the file.
 export function audioUrl(gameId: number, round: number) {
   return `/api/play/audio?game=${gameId}&round=${round}`;
@@ -54,49 +53,49 @@ async function respond(action: () => Promise<SoloState | null>) {
   }
 }
 
-function wholeNumber(value: unknown, max: number) {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max ? value : null;
-}
-
 const badRequest = () => privateJson({ error: "That request wasn't understood." }, 400);
 
-// The body of a POST: { game, round, option }, each only when the action needs it.
-async function readAction(request: Request, need: { round?: boolean; option?: boolean }) {
-  const body = await readBody(request);
-  if (!body || typeof body !== "object") return null;
-  const { game, round, option } = body as Record<string, unknown>;
-  const gameId = wholeNumber(game, MAX_ID);
-  const number = need.round ? wholeNumber(round, SOLO_ROUNDS) : 0;
-  const picked = need.option ? (typeof option === "string" && option.length > 0 && option.length <= 200 ? option : null) : "";
-  if (gameId === null || number === null || picked === null) return null;
-  return { gameId, number, picked };
+// What the page may send. Game ids are Postgres integers, so anything bigger is a bad request
+// instead of a failed query. Other fields in the body are ignored.
+const gameId = z.int32().min(1);
+const roundNumber = z.int().min(1).max(SOLO_ROUNDS);
+
+const gameAction = z.object({ game: gameId });
+const roundAction = gameAction.extend({ round: roundNumber });
+// Zod's max() counts characters as people see them; .length counts like the rest of the code.
+const answerAction = roundAction.extend({ option: z.string().min(1).refine((text) => text.length <= 200) });
+
+// The body of a POST, checked against what the action needs, or null when it doesn't fit.
+async function readAction<T>(request: Request, schema: z.ZodType<T>) {
+  const parsed = schema.safeParse(await readBody(request));
+  return parsed.success ? parsed.data : null;
 }
 
 const playerId = (caller: Caller) => caller.player!.id;
 
 async function answer(request: Request, caller: Caller) {
-  const action = await readAction(request, { round: true, option: true });
+  const action = await readAction(request, answerAction);
   if (!action) return badRequest();
-  return respond(() => answerSoloRound(action.gameId, playerId(caller), action.number, action.picked));
+  return respond(() => answerSoloRound(action.game, playerId(caller), action.round, action.option));
 }
 
 async function skip(request: Request, caller: Caller) {
-  const action = await readAction(request, { round: true });
+  const action = await readAction(request, roundAction);
   if (!action) return badRequest();
-  return respond(() => skipSoloRound(action.gameId, playerId(caller), action.number));
+  return respond(() => skipSoloRound(action.game, playerId(caller), action.round));
 }
 
 async function next(request: Request, caller: Caller) {
-  const action = await readAction(request, {});
+  const action = await readAction(request, gameAction);
   if (!action) return badRequest();
-  return respond(() => nextSoloRound(action.gameId, playerId(caller)));
+  return respond(() => nextSoloRound(action.game, playerId(caller)));
 }
 
 // Answers { game: null }: the page goes back to its start screen.
 async function quit(request: Request, caller: Caller) {
-  const action = await readAction(request, {});
+  const action = await readAction(request, gameAction);
   if (!action) return badRequest();
-  return respond(() => quitSoloGame(action.gameId, playerId(caller)));
+  return respond(() => quitSoloGame(action.game, playerId(caller)));
 }
 
 // Bytes "start-end" of a file, for the audio element: it asks for parts of the clip to seek and loop.
@@ -116,16 +115,21 @@ function byteRange(header: string | null, size: number) {
   return start <= end && start < size ? { start, end } : "unsatisfiable";
 }
 
+// The clip's address, ?game=12&round=3: only plain digits, then the same limits as in a body.
+const audioQuery = z.object({
+  game: z.string().regex(/^\d{1,10}$/).transform(Number).pipe(gameId),
+  round: z.string().regex(/^\d{1,2}$/).transform(Number).pipe(roundNumber),
+});
+
 // The clip of one of the player's own rounds. The headers say nothing about the file: no name, no path.
 async function audio(request: Request, caller: Caller) {
   const params = new URL(request.url).searchParams;
-  const gameId = /^\d{1,10}$/.test(params.get("game") ?? "") ? wholeNumber(Number(params.get("game")), MAX_ID) : null;
-  const number = /^\d{1,2}$/.test(params.get("round") ?? "") ? wholeNumber(Number(params.get("round")), SOLO_ROUNDS) : null;
-  if (gameId === null || number === null) return badRequest();
+  const query = audioQuery.safeParse({ game: params.get("game"), round: params.get("round") });
+  if (!query.success) return badRequest();
 
   let filePath: string;
   try {
-    filePath = await soloClipPath(gameId, playerId(caller), number);
+    filePath = await soloClipPath(query.data.game, playerId(caller), query.data.round);
   } catch (error) {
     if (error instanceof SoloGameError) return privateJson({ error: PROBLEMS[error.problem][1] }, 404);
     throw error;

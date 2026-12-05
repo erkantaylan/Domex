@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { z } from "zod";
 import type { Route } from "../feature";
 import { db } from "../db";
 import { adminTokens } from "../db/schema";
@@ -44,12 +45,25 @@ async function listTokens() {
   });
 }
 
+// A name to tell tokens apart in the list and the log: some text, no control characters.
+// The length is checked with .length, the way the rest of the code counts.
+const newToken = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((name) => name.length <= MAX_TOKEN_NAME && !/[\p{Cc}]/u.test(name)),
+});
+
+// Ids outside Postgres's integer range would make the query fail, so they're a bad request too.
+const revokedToken = z.object({ id: z.int32().min(1) });
+
 async function makeToken(request: Request) {
-  const body = (await readBody(request)) as { name?: unknown } | null;
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
-  if (!name || name.length > MAX_TOKEN_NAME || /[\p{Cc}]/u.test(name)) {
+  const form = newToken.safeParse(await readBody(request));
+  if (!form.success) {
     return privateJson({ error: `Give the token a name of up to ${MAX_TOKEN_NAME} characters.` }, 400);
   }
+  const { name } = form.data;
 
   const token = TOKEN_PREFIX + randomBytes(32).toString("base64url");
   const [row] = await db
@@ -63,12 +77,9 @@ async function makeToken(request: Request) {
 }
 
 async function revokeToken(request: Request) {
-  const body = (await readBody(request)) as { id?: unknown } | null;
-  // Ids outside Postgres's integer range would make the query fail, so they're a bad request too.
-  const id = body?.id;
-  if (typeof id !== "number" || !Number.isInteger(id) || id < 1 || id > 2_147_483_647) {
-    return privateJson({ error: "Bad request" }, 400);
-  }
+  const form = revokedToken.safeParse(await readBody(request));
+  if (!form.success) return privateJson({ error: "Bad request" }, 400);
+  const { id } = form.data;
   // The row stays, so the list and old log lines still show the name.
   const [row] = await db
     .update(adminTokens)

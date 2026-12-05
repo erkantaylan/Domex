@@ -1,37 +1,46 @@
 // Every setting the app reads from the environment, in one place. Bun loads them from .env,
-// and .env.example lists them. Each value is read when it's asked for, not once at startup,
-// because the tests change some settings while they run.
+// and .env.example lists them. This is the only file that reads process.env.
+// It's read each time a setting is asked for, not once at startup, because the tests change
+// some settings while they run.
 // Error messages name a missing setting, never a value.
+import { z } from "zod";
 
-const SETTINGS = [
-  "DISCORD_TOKEN",
-  "DISCORD_CLIENT_ID",
-  "DISCORD_GUILD_ID",
-  "DISCORD_CLIENT_SECRET",
-  "DATABASE_URL",
-  "POSTGRES_PASSWORD",
-  "PUBLIC_URL",
-  "ADMIN_USERNAME",
-  "ADMIN_PASSWORD",
-  "HOST",
-] as const;
+// A setting that isn't there reads as empty.
+const text = z.string().default("");
 
-type Setting = (typeof SETTINGS)[number];
+// Other variables in the environment, like PATH, are left out.
+const environment = z.object({
+  DISCORD_TOKEN: text,
+  DISCORD_CLIENT_ID: text,
+  DISCORD_GUILD_ID: text,
+  DISCORD_CLIENT_SECRET: text,
+  DATABASE_URL: text,
+  POSTGRES_PASSWORD: text,
+  PUBLIC_URL: text,
+  ADMIN_USERNAME: text,
+  ADMIN_PASSWORD: text,
+  // Where the web server listens. Only this computer, unless HOST says otherwise.
+  HOST: z.string().default("127.0.0.1"),
+});
+
+type Environment = z.infer<typeof environment>;
+type Setting = keyof Environment;
 
 // Settings that must never show up in the log. redact() in logs.ts hides their values.
 const SECRET_SETTINGS: Setting[] = ["DISCORD_TOKEN", "DISCORD_CLIENT_SECRET", "ADMIN_PASSWORD", "POSTGRES_PASSWORD", "DATABASE_URL"];
 
-function read(name: Setting) {
-  return process.env[name] ?? "";
+function readEnvironment() {
+  return environment.parse(process.env);
 }
 
 // Stops with one clear error that lists every missing setting by name.
-function requireAll<const T extends Setting>(names: T[]): Record<T, string> {
-  const missing = names.filter((name) => !process.env[name]);
+function requireAll<const T extends Setting>(names: T[]): Pick<Environment, T> {
+  const settings = readEnvironment();
+  const missing = names.filter((name) => !settings[name]);
   if (missing.length > 0) {
     throw new Error(`Missing in .env: ${missing.join(", ")}. See .env.example for the list.`);
   }
-  return Object.fromEntries(names.map((name) => [name, read(name)])) as Record<T, string>;
+  return settings;
 }
 
 // Needed by anything that touches the database.
@@ -47,20 +56,23 @@ export function botSettings() {
 
 // Discord login for players. Optional: empty values switch player login off.
 export function playerLoginSettings() {
-  return { clientId: read("DISCORD_CLIENT_ID"), clientSecret: read("DISCORD_CLIENT_SECRET"), publicUrl: read("PUBLIC_URL") };
+  const settings = readEnvironment();
+  return { clientId: settings.DISCORD_CLIENT_ID, clientSecret: settings.DISCORD_CLIENT_SECRET, publicUrl: settings.PUBLIC_URL };
 }
 
 // The dashboard admin. Optional: empty values keep the dashboard locked.
 export function adminLoginSettings() {
-  return { username: read("ADMIN_USERNAME"), password: read("ADMIN_PASSWORD") };
+  const settings = readEnvironment();
+  return { username: settings.ADMIN_USERNAME, password: settings.ADMIN_PASSWORD };
 }
 
-// Where the web server listens. Only this computer, unless HOST says otherwise.
+// Where the web server listens.
 export function webHost() {
-  return process.env.HOST ?? "127.0.0.1";
+  return readEnvironment().HOST;
 }
 
 // The values of the secret settings that are set, for redact() to hide.
 export function secretValues() {
-  return SECRET_SETTINGS.map(read).filter((value) => value !== "");
+  const settings = readEnvironment();
+  return SECRET_SETTINGS.map((name) => settings[name]).filter((value) => value !== "");
 }

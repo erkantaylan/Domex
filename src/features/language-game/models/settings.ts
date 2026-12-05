@@ -1,5 +1,5 @@
 import { db } from "../../../platform/db";
-import { gameSettings } from "./schema";
+import { answersOpen, gameSettings, timerStart } from "./schema";
 
 export type GameSettings = {
   countdownSeconds: number;
@@ -15,36 +15,18 @@ export const DEFAULT_SETTINGS: GameSettings = {
   timerStart: "answers-open",
 };
 
-const isWholeBetween = (value: unknown, low: number, high: number) =>
-  typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
+// The limits of each setting. The dashboard's form is checked against these in
+// web/controllers/settings.ts, and a saved row against them in loadSettings.
+export const SECONDS_LIMITS = {
+  countdownSeconds: { min: 0, max: 60 },
+  answerSeconds: { min: 5, max: 300 },
+} as const;
+export const ANSWERS_OPEN_CHOICES = answersOpen.enumValues;
+export const TIMER_START_CHOICES = timerStart.enumValues;
 
-// Each setting's rule. A rule returns what's wrong, or null if the value is fine.
-const RULES: Record<keyof GameSettings, (value: unknown) => string | null> = {
-  countdownSeconds: (value) => (isWholeBetween(value, 0, 60) ? null : "Use a whole number from 0 to 60."),
-  answersOpen: (value) => (value === "during" || value === "after" ? null : "Choose during or after."),
-  answerSeconds: (value) => (isWholeBetween(value, 5, 300) ? null : "Use a whole number from 5 to 300."),
-  timerStart: (value) => (value === "answers-open" || value === "clip-end" ? null : "Choose answers-open or clip-end."),
-};
-
-export type SettingsCheck =
-  | { ok: true; settings: GameSettings }
-  | { ok: false; errors: Record<string, string> };
-
-// The server's own check of what the dashboard sends. Every setting is required, and nothing else is allowed.
-export function checkSettings(input: unknown): SettingsCheck {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return { ok: false, errors: { form: "Send the settings as an object." } };
-  }
-  const values = input as Record<string, unknown>;
-  const errors: Record<string, string> = {};
-  for (const [name, rule] of Object.entries(RULES)) {
-    const problem = rule(values[name]);
-    if (problem) errors[name] = problem;
-  }
-  if (Object.keys(values).some((name) => !(name in RULES))) errors.form = "Unknown setting.";
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  const { countdownSeconds, answersOpen, answerSeconds, timerStart } = values as GameSettings;
-  return { ok: true, settings: { countdownSeconds, answersOpen, answerSeconds, timerStart } };
+function withinLimits(value: number, name: keyof typeof SECONDS_LIMITS) {
+  const { min, max } = SECONDS_LIMITS[name];
+  return Number.isInteger(value) && value >= min && value <= max;
 }
 
 // The saved settings. No row yet means the defaults, and so does a number someone changed by hand to a bad one.
@@ -52,8 +34,8 @@ export async function loadSettings(): Promise<GameSettings> {
   const [row] = await db.select().from(gameSettings).limit(1);
   if (!row) return { ...DEFAULT_SETTINGS };
   const settings = { ...DEFAULT_SETTINGS };
-  if (!RULES.countdownSeconds(row.countdownSeconds)) settings.countdownSeconds = row.countdownSeconds;
-  if (!RULES.answerSeconds(row.answerSeconds)) settings.answerSeconds = row.answerSeconds;
+  if (withinLimits(row.countdownSeconds, "countdownSeconds")) settings.countdownSeconds = row.countdownSeconds;
+  if (withinLimits(row.answerSeconds, "answerSeconds")) settings.answerSeconds = row.answerSeconds;
   settings.answersOpen = row.answersOpen;
   settings.timerStart = row.timerStart;
   return settings;

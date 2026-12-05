@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Caller, Route } from "../../../../platform/feature";
 import { logChange } from "../../../../platform/web/admin-login";
 import { done, methodNotAllowed, privateJson } from "../../../../platform/web/respond";
@@ -8,9 +9,14 @@ async function list() {
   return privateJson({ paths: await listClipPaths() });
 }
 
+// Where the clip goes: ?language=Tagalog&name=clip.mp3. A missing part reads as empty, and
+// checkClipNames refuses it like any other bad name.
+const uploadQuery = z.object({ language: z.string().catch(""), name: z.string().catch("") });
+
 async function upload(request: Request, caller: Caller) {
-  const { searchParams } = new URL(request.url);
-  const problem = checkClipNames(searchParams.get("language") ?? "", searchParams.get("name") ?? "");
+  const params = new URL(request.url).searchParams;
+  const { language, name } = uploadQuery.parse({ language: params.get("language"), name: params.get("name") });
+  const problem = checkClipNames(language, name);
   if (problem) return privateJson({ error: problem }, 400);
   if (Number(request.headers.get("content-length") ?? 0) > MAX_CLIP_BYTES) return privateJson({ error: "File too big" }, 413);
 
@@ -18,8 +24,8 @@ async function upload(request: Request, caller: Caller) {
   if (bytes.length > MAX_CLIP_BYTES) return privateJson({ error: "File too big" }, 413);
   if (!looksLikeMp3(bytes)) return privateJson({ error: "That isn't an MP3 file" }, 400);
 
-  await saveClip(searchParams.get("language")!, searchParams.get("name")!, bytes);
-  logChange(caller.admin!, `uploaded the clip ${searchParams.get("language")}/${searchParams.get("name")}.`);
+  await saveClip(language, name, bytes);
+  logChange(caller.admin!, `uploaded the clip ${language}/${name}.`);
   return done();
 }
 
