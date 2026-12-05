@@ -2,6 +2,8 @@
 // folder only ever call these. infrastructure/ fills them in with Postgres and files, tests fill them in
 // with small fakes, and index.ts decides which is used.
 import type { GameEvent } from "../domain/discord-game";
+import type { GameStatus } from "../domain/game-status";
+import type { OwnGuess, PlayedGame, PlayedRound } from "../domain/history";
 import type { Clip } from "../domain/picking";
 import type { GameSettings } from "../domain/settings";
 import type { SoloGame } from "../domain/solo-game";
@@ -9,12 +11,41 @@ import type { SoloGame } from "../domain/solo-game";
 // What time it is. Tests pass their own, so a timeout needs no real waiting.
 export type Clock = () => Date;
 
-// The imported clips.
+// The imported clips: which file is which language.
 export type ClipRepository = {
   // Every clip, with its language.
   all: () => Promise<Clip[]>;
   // The names of the languages that have at least one clip.
   languagesWithClips: () => Promise<string[]>;
+  // Where every clip's file is.
+  paths: () => Promise<string[]>;
+  // How many languages and clips there are.
+  count: () => Promise<{ languages: number; clips: number }>;
+  // Records a clip's file under its language, adding the language if it's new. A clip already
+  // recorded is left as it is.
+  record: (language: string, filePath: string) => Promise<void>;
+};
+
+// The part of the clips the games use: what to pick a round's clip and buttons from.
+export type ClipPicker = Pick<ClipRepository, "all" | "languagesWithClips">;
+
+// The clips' audio files.
+export type ClipFiles = {
+  // Saves the file under its language and gives back where it is. A file only gets its real name
+  // once it's complete, so a dropped upload can't leave half a clip.
+  save: (language: string, fileName: string, bytes: Uint8Array) => Promise<string>;
+};
+
+// A player's past games, for "My games".
+export type HistoryRepository = {
+  // The games that aren't running with at least one guess by the player.
+  gamesGuessedIn: (userId: string) => Promise<PlayedGame[]>;
+  // The player's finished web solo games, even with no guess at all.
+  finishedSoloGames: (userId: string) => Promise<PlayedGame[]>;
+  // Every round of these games, by number.
+  roundsOf: (gameIds: number[]) => Promise<PlayedRound[]>;
+  // The player's own guesses in these rounds, in the order they were made.
+  guessesBy: (userId: string, roundIds: number[]) => Promise<OwnGuess[]>;
 };
 
 // The game timings saved from the dashboard.
@@ -60,13 +91,13 @@ export type SoloGameRepository = {
 };
 
 // What the solo game's steps are given.
-export type SoloGamePorts = { games: SoloGameRepository; clips: ClipRepository; clock: Clock };
+export type SoloGamePorts = { games: SoloGameRepository; clips: ClipPicker; clock: Clock };
 
 // The Discord games, saved as they're played. Their rules and timers run in memory, in discord-game.ts.
 export type DiscordGameRepository = {
   create: (game: { guildId: string; channelId: string; startedBy: string; difficulty: "easy" | "normal" }) => Promise<number>;
   // Saves how the game ended, and when: now.
-  end: (gameId: number, status: "finished" | "stopped" | "failed") => Promise<void>;
+  end: (gameId: number, status: Exclude<GameStatus, "running">) => Promise<void>;
   // options are the easy round's 5 buttons in the order shown, null in normal mode. Gives the round's id.
   addRound: (round: { gameId: number; clipId: number; number: number; options: string[] | null }) => Promise<number>;
   // Saves that the round has ended, now.
@@ -78,7 +109,7 @@ export type DiscordGameRepository = {
 };
 
 // What the Discord game's steps are given.
-export type DiscordGamePorts = { games: DiscordGameRepository; clips: ClipRepository; settings: SettingsRepository };
+export type DiscordGamePorts = { games: DiscordGameRepository; clips: ClipPicker; settings: SettingsRepository };
 
 // An easy round's message, once its buttons are posted.
 export type EasyRoundView = {

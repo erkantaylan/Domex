@@ -5,6 +5,7 @@ import { answer } from "../../platform/web/server";
 import { db, runMigrations } from "../../platform/db";
 import { sessions } from "../../platform/db/schema";
 import { clips, games, guesses, languages, rounds } from "./infrastructure/schema";
+import { historyRepository } from "./infrastructure/history-repository";
 import { historyRoutes } from "./presentation/web/controllers/history";
 
 // A player's own games, behind the platform's player login, which is tested in platform/web/auth.test.ts.
@@ -25,7 +26,7 @@ function get(path: string, cookie?: string) {
 
 // Calls the route the way the server does, with its who check.
 function request(req: Request) {
-  return answer(historyRoutes, req);
+  return answer(historyRoutes(historyRepository), req);
 }
 
 async function addSession(sessionId: string, userId: string, expiresAt: Date) {

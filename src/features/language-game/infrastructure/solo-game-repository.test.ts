@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { db, runMigrations } from "../../../platform/db";
 import type { Clock, SoloGamePorts } from "../application/ports";
+import { getHistory as history } from "../application/history";
 import { answerSoloRound as answer } from "../application/solo-game/answer-solo-round";
 import { currentSoloGame as current, soloGame as look } from "../application/solo-game/current-solo-game";
 import { nextSoloRound as next } from "../application/solo-game/next-solo-round";
@@ -10,9 +11,9 @@ import { skipSoloRound as skip } from "../application/solo-game/skip-solo-round"
 import { soloClipPath as clipPath } from "../application/solo-game/solo-clip-path";
 import { startSoloGame as begin } from "../application/solo-game/start-solo-game";
 import { LATE_GRACE_MS, SOLO_ROUND_MS, SOLO_ROUNDS, type SoloProblem } from "../domain/solo-game";
-import { getHistory } from "../models/history";
 import { clipRepository } from "./clip-repository";
 import { discordGameRepository } from "./discord-game-repository";
+import { historyRepository } from "./history-repository";
 import { clips, games, guesses, languages, rounds } from "./schema";
 import { soloGameRepository } from "./solo-game-repository";
 
@@ -32,6 +33,7 @@ const skipSoloRound = (gameId: number, userId: string, number: number, clock = r
 const nextSoloRound = (gameId: number, userId: string, clock = realClock) => next(on(clock), gameId, userId);
 const quitSoloGame = (gameId: number, userId: string, clock = realClock) => quit(on(clock), gameId, userId);
 const soloClipPath = (gameId: number, userId: string, number: number) => clipPath(on(realClock), gameId, userId, number);
+const getHistory = (userId: string) => history(historyRepository, userId);
 // What the game's onStart does after a restart.
 const closeLeftoverGames = () => discordGameRepository.failLeftoverGames();
 const USER = "test-solo-user-alice";

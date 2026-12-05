@@ -1,6 +1,6 @@
 import type { Route } from "../../../../../platform/feature";
 import { json } from "../../../../../platform/web/respond";
-import allLanguages from "../../../models/all-languages.json";
+import allLanguages from "../../../domain/all-languages.json";
 
 // Every language in the clip collection, on purpose not only the ones the game uses:
 // the game keeps those hidden, so this list comes from the data file and not the database.

@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import type { GameEvent } from "../domain/discord-game";
 import type { Clip } from "../domain/picking";
 import { createDiscordGames } from "./discord-game";
-import type { ClipRepository, DiscordGameRepository, GameTable, SettingsRepository } from "./ports";
+import type { ClipPicker, DiscordGameRepository, GameTable, SettingsRepository } from "./ports";
 
 // The Discord game with in-memory fakes behind its ports, for what the real database can't easily do:
 // fail on cue. Whole games against Postgres, with the real wording, are in ../game.test.ts and ../easy-mode.test.ts.
@@ -10,7 +10,7 @@ const GUILD = "fake-guild";
 const LANGUAGES = ["Welsh", "Basque", "Zulu", "Tagalog", "Maori", "Quechua"];
 const CLIPS: Clip[] = LANGUAGES.map((language, id) => ({ id, filePath: `assets/${language}/1.mp3`, language }));
 
-function fakes(changes: { games?: Partial<DiscordGameRepository>; clips?: Partial<ClipRepository>; settings?: Partial<SettingsRepository> } = {}) {
+function fakes(changes: { games?: Partial<DiscordGameRepository>; clips?: Partial<ClipPicker>; settings?: Partial<SettingsRepository> } = {}) {
   const saved = { games: [] as number[], ended: [] as string[], guesses: [] as string[] };
   const games: DiscordGameRepository = {
     create: async () => saved.games.push(saved.games.length + 1),
@@ -21,7 +21,7 @@ function fakes(changes: { games?: Partial<DiscordGameRepository>; clips?: Partia
     failLeftoverGames: async () => {},
     ...changes.games,
   };
-  const clips: ClipRepository = { all: async () => CLIPS, languagesWithClips: async () => LANGUAGES, ...changes.clips };
+  const clips: ClipPicker = { all: async () => CLIPS, languagesWithClips: async () => LANGUAGES, ...changes.clips };
   const settings: SettingsRepository = { load: async () => null, save: async () => {}, ...changes.settings };
   return { ports: { games, clips, settings }, saved };
 }

@@ -2,6 +2,7 @@
 // These are rules about a game that's already loaded: no database and no clock of their own. The steps that
 // load a game, apply a rule and save the change are in application/solo-game/.
 
+import type { GameStatus } from "./game-status";
 import { OPTIONS_PER_ROUND } from "./picking";
 
 export const SOLO_ROUNDS = 10;
@@ -9,8 +10,6 @@ export const SOLO_ROUNDS = 10;
 export const SOLO_ROUND_MS = 30_000;
 // An answer sent just before the end can take a moment to arrive.
 export const LATE_GRACE_MS = 2_000;
-
-export type GameStatus = "running" | "finished" | "stopped" | "failed";
 
 // Why a request can't be done. The web controller turns each into an answer for the page.
 export type SoloProblem =

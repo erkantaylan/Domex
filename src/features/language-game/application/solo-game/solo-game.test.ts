@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Clip } from "../../domain/picking";
 import { deadlineOf, LATE_GRACE_MS, SOLO_ROUND_MS, SOLO_ROUNDS, type SoloGame, type SoloProblem } from "../../domain/solo-game";
-import type { ClipRepository, SoloGamePorts, SoloGameRepository } from "../ports";
+import type { ClipPicker, SoloGamePorts, SoloGameRepository } from "../ports";
 import { answerSoloRound } from "./answer-solo-round";
 import { currentSoloGame, soloGame } from "./current-solo-game";
 import { nextSoloRound } from "./next-solo-round";
@@ -18,7 +18,7 @@ const START = new Date("2026-12-01T10:00:00Z").getTime();
 const LANGUAGES = ["Welsh", "Basque", "Zulu", "Tagalog", "Maori", "Quechua", "Icelandic", "Yoruba", "Ainu", "Sami", "Breton", "Tok Pisin"];
 const CLIPS: Clip[] = LANGUAGES.map((language, id) => ({ id, filePath: `assets/${language}/1.mp3`, language }));
 
-function fakeClips(all: Clip[] = CLIPS, languages = LANGUAGES): ClipRepository {
+function fakeClips(all: Clip[] = CLIPS, languages = LANGUAGES): ClipPicker {
   return { all: async () => all, languagesWithClips: async () => languages };
 }
 

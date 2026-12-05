@@ -4,11 +4,13 @@
 import type { Feature } from "../../platform/feature";
 import { createDiscordGames } from "./application/discord-game";
 import type { DiscordGamePorts, SoloGamePorts } from "./application/ports";
+import { countClips } from "./application/clips";
+import { clipFiles } from "./infrastructure/clip-files";
 import { clipRepository } from "./infrastructure/clip-repository";
 import { discordGameRepository } from "./infrastructure/discord-game-repository";
+import { historyRepository } from "./infrastructure/history-repository";
 import { settingsRepository } from "./infrastructure/settings-repository";
 import { soloGameRepository } from "./infrastructure/solo-game-repository";
-import { countClips } from "./models/clips";
 import { easyButtons } from "./presentation/discord/controllers/easy-buttons";
 import { gameCommand } from "./presentation/discord/controllers/game-command";
 import { onGuessMessage } from "./presentation/discord/controllers/guesses";
@@ -36,15 +38,15 @@ export const languageGame: Feature = {
   // playRoutes: the solo game on the website, /play.
   routes: [
     ...settingsRoutes(settingsRepository),
-    ...clipRoutes,
-    ...historyRoutes,
+    ...clipRoutes({ clips: clipRepository, files: clipFiles }),
+    ...historyRoutes(historyRepository),
     ...languageRoutes,
     ...playRoutes(soloGamePorts),
   ],
   // The timings form and the clip upload on the dashboard.
   sections: [timingsSection, clipsSection],
   // The clip count shown above the dashboard's log.
-  stats: countClips,
+  stats: () => countClips(clipRepository),
   // A restart loses the games in memory, so close the ones still marked as running.
   onStart: discordGames.closeLeftoverGames,
 };
