@@ -1,33 +1,31 @@
-import { styles } from "./styles";
+import { adminLinks, page } from "./page";
 
 // The admin's testing page: every chat the bot can read, sending as the bot, and voice controls.
 // Messages are shown with textContent, so nothing a person types can run as code on the page.
-export const testingPage = `<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Testing</title>
-${styles}
-<h1>Testing</h1>
-<p class="source"><a href="https://github.com/erkantaylan/Domex" target="_blank" rel="noopener">GitHub</a></p>
-<p><a href="/dashboard">Back to the dashboard</a></p>
-<p id="empty" class="meta">Waiting for messages...</p>
-<main id="list"></main>
-<form id="form">
-  <p id="error" hidden></p>
-  <div class="row">
-    <select id="channel" aria-label="Channel"></select>
-    <input id="text" maxlength="2000" autocomplete="off" placeholder="Send a message as the bot" aria-label="Message">
-    <button>Send</button>
+// The controls stick to the bottom of the screen, because the page jumps down to the newest message.
+export const testingPage = page({
+  title: "Testing",
+  links: adminLinks,
+  current: "/dashboard/testing",
+  css: `  #list > li { white-space: pre-wrap; }
+  #form .form-control { flex: 1 1 12rem; width: auto; min-width: 0; }`,
+  body: `<h1 class="fs-2xl mb-5">Testing</h1>
+<p id="empty" class="fg-3">Waiting for messages...</p>
+<ol id="list" class="list-group mb-5"></ol>
+<form id="form" class="sticky-bottom card card-body bg-1 shadow" aria-label="Send and voice">
+  <p id="error" class="alert theme-danger mb-0" role="alert" hidden></p>
+  <div class="d-flex flex-wrap gap-2">
+    <select id="channel" class="form-control" aria-label="Channel"></select>
+    <input id="text" class="form-control" maxlength="2000" autocomplete="off" placeholder="Send a message as the bot" aria-label="Message">
+    <button class="btn-solid theme-primary">Send</button>
   </div>
-  <div class="row">
-    <select id="voiceChannel" aria-label="Voice channel"></select>
-    <button type="button" id="voiceButton">Join voice</button>
-    <button type="button" id="playButton" disabled>Play a clip</button>
+  <div class="d-flex flex-wrap gap-2">
+    <select id="voiceChannel" class="form-control" aria-label="Voice channel"></select>
+    <button type="button" id="voiceButton" class="btn-outline theme-primary">Join voice</button>
+    <button type="button" id="playButton" class="btn-outline theme-primary" disabled>Play a clip</button>
   </div>
-</form>
-<script>
-  const voiceBox = document.getElementById("voiceChannel");
+</form>`,
+  script: `  const voiceBox = document.getElementById("voiceChannel");
   const voiceButton = document.getElementById("voiceButton");
   const playButton = document.getElementById("playButton");
   let voiceBusy = false;
@@ -142,10 +140,10 @@ ${styles}
     for (const m of messages) {
       if (seen.has(m.id)) continue;
       seen.add(m.id);
-      const row = document.createElement("div");
-      row.className = "line";
-      const meta = span("meta", "");
-      meta.append(span("channel", "#" + m.channel), " · ", span("author", m.author), " · " + new Date(m.time).toLocaleTimeString());
+      const row = document.createElement("li");
+      row.className = "list-group-item text-break";
+      const meta = span("d-block fs-sm fg-3", "");
+      meta.append(span("fw-semibold fg-primary", "#" + m.channel), " · ", span("fw-semibold fg-body", m.author), " · " + new Date(m.time).toLocaleTimeString());
       row.append(meta, document.createTextNode(m.text));
       list.append(row);
     }
@@ -154,6 +152,5 @@ ${styles}
   }
 
   refresh();
-  setInterval(() => refresh().catch(() => {}), 2000);
-</script>
-</html>`;
+  setInterval(() => refresh().catch(() => {}), 2000);`,
+});

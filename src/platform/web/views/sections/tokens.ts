@@ -12,7 +12,7 @@ export const tokensSection: DashboardSection = {
     <button id="makeToken" class="btn-solid theme-primary">Make a token</button>
   </form>
   <p id="tokenError" class="alert theme-danger mb-0" role="alert"></p>
-  <div id="newToken" class="alert theme-warning flex-column align-items-stretch gap-2" hidden>
+  <div id="newToken" class="alert theme-info flex-column align-items-stretch gap-2" hidden>
     <label for="newTokenValue">Your new token. It won't be shown again, so copy it now.</label>
     <div class="d-flex gap-2">
       <input id="newTokenValue" class="form-control flex-grow-1 w-auto min-w-0" type="password" readonly autocomplete="off">

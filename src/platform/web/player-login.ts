@@ -5,6 +5,7 @@ import { playerLoginSettings } from "../config";
 import { db } from "../db";
 import { sessions } from "../db/schema";
 import { done, html, privateJson, redirect } from "./respond";
+import { page, publicLinks } from "./views/page";
 
 // Players log in with Discord. The platform keeps who they are; features ask through the "player" who.
 const DISCORD_API = "https://discord.com/api/v10";
@@ -66,7 +67,11 @@ function sameText(a: string, b: string) {
 
 function messagePage(status: number, message: string, setCookie?: string) {
   // Only fixed sentences from this file ever go in here, never anything from the request.
-  const body = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login</title><p>${message}</p><p><a href="/">Back to the page</a></p>`;
+  const body = page({
+    title: "Login",
+    links: publicLinks,
+    body: `<div class="alert flex-column align-items-start"><p>${message}</p><p><a class="alert-link" href="/">Back to the page</a></p></div>`,
+  });
   return html(body, status, { "cache-control": "no-store", ...(setCookie ? { "set-cookie": setCookie } : {}) });
 }
 
