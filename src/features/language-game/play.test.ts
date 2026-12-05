@@ -1,5 +1,6 @@
 // The solo game's routes through the real web server, with players logged in by a session row.
-// The game's rules are tested in models/solo-game.test.ts.
+// The game's rules are tested in domain/solo-game.test.ts, its steps in application/solo-game/ and
+// infrastructure/solo-game-repository.test.ts.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";

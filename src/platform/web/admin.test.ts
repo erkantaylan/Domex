@@ -3,7 +3,7 @@ import { login, type AdminSettings } from "./admin-login";
 import { startWebServer } from "./server";
 
 // Goes through the real server, so the same-origin check is part of what's tested. Discord is faked.
-// The game's admin routes behind this login are tested in features/language-game/web/admin.test.ts.
+// The game's admin routes behind this login are tested in features/language-game/admin.test.ts.
 const USERNAME = "test-admin-name";
 const PASSWORD = "test-admin-words";
 

@@ -6,7 +6,7 @@ import { answer, startWebServer } from "./server";
 import { db, runMigrations } from "../db";
 import { sessions } from "../db/schema";
 
-// Real database, Discord faked. A player's game history is tested in features/language-game/web/history.test.ts.
+// Real database, Discord faked. A player's game history is tested in features/language-game/history.test.ts.
 const ORIGIN = "https://test.invalid";
 const SETTINGS: AuthSettings = {
   clientId: "test-client-id",

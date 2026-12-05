@@ -5,7 +5,7 @@ The building the features live in. It owns the Discord client and command regist
 ## Imports
 
 - `platform/` never imports `features/`. It only talks to a feature through the card the feature hands `main.ts` (`feature.ts` has the types: `Feature`, `Command`, `Button`, `Route`, `DashboardSection`).
-- Features may import from here. A feature's `models/` may only use `platform/db` and `platform/logs`.
+- Features may import from here, but not every layer may: a feature's `domain/` never does, its `application/` may only use `logs/`, its `infrastructure/` only `db/` and `logs/`, and its `presentation/` anything but `db/`. See `docs/architecture/07-feature-layers.md`.
 - `src/imports.test.ts` checks all of this, and `bun run check:cycles` checks that no files import each other in a circle.
 
 ## Tests
@@ -18,7 +18,7 @@ Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test
 - It's an alpha and newer than most training data: read the v6 docs (https://getbootstrap.com/docs/6.0/, or https://getbootstrap.com/llms-full.txt) before changing markup. v5 class names silently do nothing: colours are `.theme-*` classes (`btn-solid theme-primary`, `alert theme-danger`), responsive classes are prefixes (`md:col-6`), text colours are `fg-*`, and the spacing scale is different (`p-5` is 1rem).
 - Prefer Bootstrap components and utilities to new CSS. No page loads Bootstrap's JavaScript, because every component used works without it (the home page's accordion is native `<details>`). Pass `bootstrapJs: true` to `page()` only for a component that needs it, like a dialog or drawer, and then allow the script's address in the dashboard's content policy too.
 - The dashboard's content policy (`web/dashboard.ts`) allows Bootstrap's stylesheet by its exact address, and `data:` images for its small icons.
-- No accent edges, ever: no coloured bar or extra border on one side of anything (list items, cards, alerts, rows, buttons), whether by a one-sided border, inset shadow or pseudo-element. Show a state with a background tint plus words or an icon, never colour alone. Full outlines, row dividers and focus rings are fine. `features/language-game/web/play.test.ts` checks the /play page for this.
+- No accent edges, ever: no coloured bar or extra border on one side of anything (list items, cards, alerts, rows, buttons), whether by a one-sided border, inset shadow or pseudo-element. Show a state with a background tint plus words or an icon, never colour alone. Full outlines, row dividers and focus rings are fine. `features/language-game/play.test.ts` checks the /play page for this.
 - Known alpha.2 gap: the light select arrow only switches on under `data-bs-theme="dark"`, so `page.ts` adds it for the system's dark mode.
 - To see a change, start only the web server as the tests do (never `main.ts`), with a test session, and look in a browser at 360 px and desktop widths, light and dark.
 
@@ -32,7 +32,7 @@ Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test
 
 - Startup order in `main.ts`: the registry checks for clashing commands and button prefixes first, then migrations, then each feature's `onStart`, then commands are registered, the bot logs in, and the web server starts once Discord is ready. Moving `onStart` before migrations, or after login, can mark a fresh game as failed.
 - Voice has one owner at a time. A feature calls `claimVoice(guildId, name)` in `voice/owner.ts` and must call the release function when it's done, even when it fails. The testing page's voice buttons refuse while anyone holds voice.
-- `drizzle.config.ts` lists the schema files: `platform/db/schema.ts` and `features/*/models/schema.ts`. A schema file outside that list makes drizzle think its tables should be dropped. Run `bun run db:check` after any schema change.
+- `drizzle.config.ts` lists the schema files: `platform/db/schema.ts` and `features/*/infrastructure/schema.ts`. A schema file outside that list makes drizzle think its tables should be dropped. Run `bun run db:check` after any schema change.
 - Two places still know game things: the home page (`web/views/home.ts`) calls the game's routes by name and links to `/play`, and the testing page's random clip in `voice/voice.ts` reads the clips folder, `assets/`. That's a known leftover, not a pattern to copy.
 - Player login can send the player back to a page: `/auth/login?next=/play`. Only a plain path on this site is accepted; anything else goes to `/`.
 - Never log secrets: `logs/logs.ts` redacts settings, but don't rely on it.

@@ -2,6 +2,8 @@
 
 **Status: built.** All seven steps below are done in the code, and so is 01's step 11 (the wording out of `game.ts`). What's left is trying it on the test server and deploying to Coolify, which the teacher does. "What was built differently" near the end lists where the code went its own way.
 
+**The inside of a feature has changed since: see [07, four layers inside a feature](07-feature-layers.md).** The platform, the cards and `main.ts` are still as described here. But a feature's `models/`, `discord/` and `web/` became `domain/`, `application/`, `infrastructure/` and `presentation/`, and a feature may now import another feature through its `index.ts`. Where this page talks about `models/` or "a feature never imports another feature", read 07 instead.
+
 The bot becomes a shared platform that knows no game rules, with each feature, starting with the language game and `/ping`, plugged into it as its own folder with its own small Layered MVC.
 
 ## The idea in plain words

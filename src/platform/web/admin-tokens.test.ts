@@ -6,7 +6,7 @@ import { db, runMigrations } from "../db";
 import { adminTokens } from "../db/schema";
 
 // Goes through the real server, like admin.test.ts, so the same-page check is part of what's tested.
-// Tokens on the game's routes, where they're allowed, are tested in features/language-game/web/admin-tokens.test.ts.
+// Tokens on the game's routes, where they're allowed, are tested in features/language-game/admin-tokens.test.ts.
 const USERNAME = "test-token-admin";
 const PASSWORD = "test-token-words";
 const NAME_PREFIX = "test-token-";

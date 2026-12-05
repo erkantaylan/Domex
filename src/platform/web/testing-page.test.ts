@@ -44,7 +44,7 @@ afterAll(() => {
   process.env.ADMIN_PASSWORD = saved.password;
 });
 
-// That the languages list is still public is checked with the game, in features/language-game/web/languages.test.ts.
+// That the languages list is still public is checked with the game, in features/language-game/presentation/web/languages.test.ts.
 test("the public page has no chat or voice controls, and still has the languages", async () => {
   const page = await (await fetch(base + "/")).text();
   expect(page).toContain("languageSearch");
