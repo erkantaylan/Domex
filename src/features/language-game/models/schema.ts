@@ -20,11 +20,15 @@ export const clips = pgTable("clips", {
 export const gameStatus = pgEnum("game_status", ["running", "finished", "stopped", "failed"]);
 // Easy mode answers with buttons, normal mode by typing. Kept on the game so leaderboards can be split by it.
 export const difficulty = pgEnum("difficulty", ["easy", "normal"]);
+// Where a game was played: in a Discord voice channel, or solo on the website at /play.
+export const playedOn = pgEnum("played_on", ["discord", "web"]);
 
 export const games = pgTable("games", {
   id: serial("id").primaryKey(),
-  guildId: text("guild_id").notNull(),
-  channelId: text("channel_id").notNull(),
+  // Set for Discord games. A web game has no server or channel.
+  guildId: text("guild_id"),
+  channelId: text("channel_id"),
+  playedOn: playedOn("played_on").notNull().default("discord"),
   startedBy: text("started_by").notNull(),
   status: gameStatus("status").notNull().default("running"),
   difficulty: difficulty("difficulty").notNull().default("normal"),

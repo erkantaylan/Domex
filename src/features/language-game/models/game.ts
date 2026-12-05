@@ -1,10 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../../platform/db";
-import { clips, games, guesses, languages, rounds } from "./schema";
+import { languagesWithClips, OPTIONS_PER_ROUND, pickClips, pickOptions, type PickedClip } from "./picking";
+import { games, guesses, rounds } from "./schema";
 import { DEFAULT_SETTINGS, settingsForNewGame, type GameSettings } from "./settings";
 
 const ROUNDS_PER_GAME = 3;
-const OPTIONS_PER_ROUND = 5;
 
 // What happened in a game, for the channel to hear. The game says what happened; discord/views picks the words.
 export type GameEvent =
@@ -111,49 +111,6 @@ export function normalise(text: string) {
   return text.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-// Picks clips from different languages, at random.
-async function pickClips(howMany: number) {
-  const all = await db
-    .select({ id: clips.id, filePath: clips.filePath, language: languages.name })
-    .from(clips)
-    .innerJoin(languages, eq(clips.languageId, languages.id));
-
-  const shuffled = all
-    .map((clip) => ({ clip, order: Math.random() }))
-    .sort((a, b) => a.order - b.order)
-    .map(({ clip }) => clip);
-
-  const picked = new Map<string, (typeof all)[number]>();
-  for (const clip of shuffled) {
-    if (!picked.has(clip.language)) picked.set(clip.language, clip);
-    if (picked.size === howMany) break;
-  }
-  return [...picked.values()];
-}
-
-function shuffle<T>(items: T[]) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
-  }
-  return copy;
-}
-
-// The right language and 4 random other ones, in a random order.
-function pickOptions(right: string, all: string[]) {
-  const wrong = shuffle(all.filter((name) => name !== right)).slice(0, OPTIONS_PER_ROUND - 1);
-  return shuffle([right, ...wrong]);
-}
-
-async function languagesWithClips() {
-  const rows = await db
-    .selectDistinct({ name: languages.name })
-    .from(languages)
-    .innerJoin(clips, eq(clips.languageId, languages.id));
-  return rows.map((row) => row.name);
-}
-
 export async function startGame(table: GameTable) {
   if (activeGames.has(table.guildId)) throw new Error("A game is already running");
 
@@ -200,7 +157,7 @@ export async function startGame(table: GameTable) {
   }
 }
 
-async function runGame(game: Game, picked: Awaited<ReturnType<typeof pickClips>>) {
+async function runGame(game: Game, picked: PickedClip[]) {
   const { table } = game;
   let status: "finished" | "stopped" | "failed" = "finished";
   try {
@@ -435,6 +392,10 @@ export function stopGame(guildId: string) {
 }
 
 // A restart loses the games in memory, so don't leave them marked as running.
+// Only Discord games: a web solo game keeps its state in the database and goes on after a restart.
 export async function closeLeftoverGames() {
-  await db.update(games).set({ status: "failed", endedAt: new Date() }).where(eq(games.status, "running"));
+  await db
+    .update(games)
+    .set({ status: "failed", endedAt: new Date() })
+    .where(and(eq(games.status, "running"), eq(games.playedOn, "discord")));
 }
