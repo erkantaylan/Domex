@@ -17,6 +17,7 @@ A Discord game: the bot plays a voice clip in a voice channel, and players guess
 - TypeScript, discord.js and `@discordjs/voice`.
 - Bun first. If voice doesn't work on Bun, tell the class what failed and switch to Node.
 - Later lessons: Postgres for data, and Docker on Coolify for hosting.
+- Web pages: Bootstrap 6.0.0-alpha.2 from jsDelivr, pinned with SRI in `src/platform/web/views/page.ts`. No build step and no frontend framework; see `src/platform/CLAUDE.md` before changing markup.
 
 ## Roadmap
 

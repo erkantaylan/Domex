@@ -101,7 +101,7 @@ export const homePage = page({
 
   function showLoggedOut(loginAvailable) {
     loggedOutNote = loginAvailable ? "Log in to see your games." : "Login isn't set up yet.";
-    accountName.textContent = loginAvailable ? "" : loggedOutNote;
+    accountName.textContent = loggedOutNote;
     loginLink.hidden = !loginAvailable;
     logoutButton.hidden = true;
     gamesStatus.textContent = loggedOutNote;
