@@ -1,6 +1,6 @@
 # Four layers inside a feature
 
-**Status: built**, on the `clean-architecture` branch. The language game is split into four layers, `/ping` stays one file, and `src/imports.test.ts` checks the rules. Nothing changed for players or admins: same routes, status codes, messages, Discord wording and timings, and no new migration. "What was built differently" near the end lists where the code went its own way from the plan.
+**Status: built** (the work was done on the `clean-architecture` branch). The language game is split into four layers, `/ping` stays one file, and `src/imports.test.ts` checks the rules. Nothing changed for players or admins: same routes, status codes, messages, Discord wording and timings, and no new migration. "What was built differently" near the end lists where the code went its own way from the plan.
 
 06 is still the outside of the building: the platform, the features, their cards and `main.ts`. This page is about the inside of one feature. It replaces 06's `models/`, `discord/` and `web/` with four layers.
 
@@ -156,4 +156,4 @@ Quit is shorter: the controller calls `quitSoloGame`, which checks the game is t
 
 ## Still to do by hand
 
-The same as in 06, plus this branch: try `/ping`, one normal and one easy game, each dashboard section and a whole game at `/play` on the test server. The tests cover the code, but nobody has played on Discord or in a browser with sound since the move. `scripts/import-clips.ts` was only typechecked, not run.
+Nothing has been tried on the test server since the move. Try `/ping`, one normal and one easy game, each dashboard section, and a whole game at `/play` with sound, including the Quit game button. The tests cover the code, but nobody has played on Discord or in a browser since the move. `scripts/import-clips.ts` was only typechecked, not run. Then deploy to Coolify and play a quick game on the real server: it isn't deployed yet.

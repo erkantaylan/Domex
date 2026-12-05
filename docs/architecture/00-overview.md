@@ -1,5 +1,7 @@
 # Ways to organize Language Jungle
 
+**What the code looks like now:** two pages describe it. [06, Platform + features](06-platform-features.md) is the outer shape: a shared `src/platform/` and one folder per feature, each plugged in through the card in its `index.ts`. [07, four layers inside a feature](07-feature-layers.md) is the inside of a feature: `domain/`, `application/`, `infrastructure/` and `presentation/`. 07 replaced the Layered MVC (`models/`, `discord/`, `web/`) that 06 first put inside each feature. The rest of this page is the comparison written before lesson 3, kept as it was, with 06 and 07 added at the end of the table.
+
 ## Why now
 
 After two lessons the bot works, but the code is starting to fight back.
@@ -22,6 +24,7 @@ So before lesson 3, we pick a shape. Below are five ways to do it, what each cos
 | [Event-driven](archive/04-event-driven.md) | The game announces what happened on a bus, and Discord, the database, the log and a live dashboard each listen. | L | Weak at first. You read "emit GuessMade" and then hunt for every listener. | Strong for lessons 5 and 6: live leaderboards and the tournament bracket. | Order and errors get subtle: a guess must be saved before it gets a ✅, and a broken listener fails quietly. |
 | [Separate services](archive/05-separate-services.md) | The bot and the website run as two programs in two containers, sharing Postgres, the clips folder and a private API. | L from today, M once layers exist | Weak. Two programs, a network call, a private key and a shared volume, all at once. | Best for lesson 6: you can redeploy the website mid-tournament without ending a game. | Shared memory is gone, so the chat log, logs and voice controls all need a new home, and the web can be up while the bot is down. |
 | [Platform + features](06-platform-features.md) | A shared `platform/` (Discord registry, voice, web, db, logs) that knows no game rules, and one folder per feature with its own small Layered MVC. The game and `/ping` are the first two features. | L, at the low end | Good once the building-and-shops idea lands. Inside a feature it's 01's questions, plus one more: platform or feature? | Strong. Game work stays in `features/language-game/`, and new things like voice-time tracking get their own folder. | A plugin contract shaped by only two features is guesswork, and features that want to share data have no easy path. |
+| [Four layers inside a feature](07-feature-layers.md) | Inside each feature of 06: `domain/` (the rules), `application/` (one action per function, talking to the outside only through ports), `infrastructure/` (SQL and files) and `presentation/` (Discord and web), with every arrow pointing inwards. Built, on top of 06. | Done | Mixed. Each file answers one question, but there are more files and more hops, and the wiring in `index.ts` (who makes what) is one more idea. | Good. The rules are tested in milliseconds with no database, and features can now share through each other's `index.ts`, which was 06's open problem. | Ports shaped by today's code will change, and fakes can pass where Postgres would fail, so the Postgres tests stay. |
 
 ## What every style has in common
 
@@ -45,6 +48,7 @@ flowchart TD
   events["Event-driven: a bus inside models/"]
   services["Separate services: bot and web as two programs"]
   platform["Platform + features: a shared platform, Layered MVC inside each feature"]
+  layers["Four layers inside a feature: domain, application, infrastructure, presentation"]
   today -->|"lesson 2 Part 4"| layered
   today -.->|"the other first move, pick one"| slices
   layered -->|"add ports to models/ when teams arrive"| hex
@@ -53,6 +57,7 @@ flowchart TD
   layered -->|"discord/ and web/ become two containers"| services
   slices -.->|"can live inside web/"| layered
   layered -->|"the teacher's choice: layers inside each feature"| platform
+  platform -->|"the inside of each feature, with ports from hexagonal"| layers
 ```
 
 The solid arrows are moves that stack: each one keeps what the step before it did.
@@ -66,6 +71,8 @@ Separate services only makes sense after layers. Once `discord/` and `web/` talk
 ## My recommendation
 
 The teacher chose Platform + features (06), which builds on Layered MVC (01): the same models, controllers and views, but inside each feature, on a shared platform that knows no game rules. Hexagonal only around the game core later, and events and a second container only when a lesson gives us a real reason for them.
+
+Later on, that hexagonal step came in a different form: 07 replaced the Layered MVC inside each feature with four layers, and the game's ports live in `application/ports.ts`. The order below is the plan as it was written before that.
 
 The order I'd do it in:
 
@@ -89,4 +96,5 @@ What I would NOT do yet, and why:
 - [03: Vertical slices (feature folders)](archive/03-vertical-slices.md)
 - [04: Event-driven modular monolith](archive/04-event-driven.md)
 - [05: Separate services: a bot process and a web process](archive/05-separate-services.md)
-- [06: Platform + features (Layered MVC inside each feature)](06-platform-features.md)
+- [06: Platform + features (Layered MVC inside each feature)](06-platform-features.md): current for the outer shape
+- [07: Four layers inside a feature](07-feature-layers.md): current for the inside of a feature

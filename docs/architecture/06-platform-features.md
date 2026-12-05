@@ -2,7 +2,7 @@
 
 **Status: built.** All seven steps below are done in the code, and so is 01's step 11 (the wording out of `game.ts`). What's left is trying it on the test server and deploying to Coolify, which the teacher does. "What was built differently" near the end lists where the code went its own way.
 
-**The inside of a feature has changed since: see [07, four layers inside a feature](07-feature-layers.md).** The platform, the cards and `main.ts` are still as described here. But a feature's `models/`, `discord/` and `web/` became `domain/`, `application/`, `infrastructure/` and `presentation/`, and a feature may now import another feature through its `index.ts`. Where this page talks about `models/` or "a feature never imports another feature", read 07 instead.
+**The inside of a feature has changed since: see [07, four layers inside a feature](07-feature-layers.md).** The platform, the cards and `main.ts` are still as described here. But a feature's `models/`, `discord/` and `web/` became `domain/`, `application/`, `infrastructure/` and `presentation/`, and a feature may now import another feature through its `index.ts`. Where this page talks about `models/` or "a feature never imports another feature", read 07 instead. This page is kept as the record of how 06 was planned and built; the parts 07 replaced (the import rules, the folders inside `features/language-game/`, and the paths in "Fit with the roadmap") are marked where they appear.
 
 The bot becomes a shared platform that knows no game rules, with each feature, starting with the language game and `/ping`, plugged into it as its own folder with its own small Layered MVC.
 
@@ -70,6 +70,8 @@ There's one voice connection per server and one audio player. Today `index.ts` p
 
 ### The import rules
 
+> Replaced in part by 07. `platform/` never importing `features/`, and `discord/` and `web/` not importing each other (now inside `presentation/`), still hold. The rules about `models/`, `discord/` and `web/`, and "a feature never imports another feature", are the old ones: today's rules are in [07's dependency rules](07-feature-layers.md#the-dependency-rules), and `src/imports.test.ts` checks those.
+
 - `platform/` never imports `features/`.
 - A feature never imports another feature.
 - A feature's `models/` never imports discord.js, `@discordjs/voice`, its own `discord/` or `web/`, or `platform/discord`, `platform/voice` and `platform/web`. It may use `platform/db` and `platform/logs`.
@@ -77,6 +79,8 @@ There's one voice connection per server and one audio player. Today `index.ts` p
 - `main.ts` is the only file that imports from everywhere, and `src/imports.test.ts` checks all of this.
 
 ## Folders
+
+> The `platform/` part of this tree is still right. The `features/language-game/` part is how 06 first built it: since 07, its `models/`, `discord/` and `web/` are gone. For today's folders inside a feature, see [07's folders as built](07-feature-layers.md#the-folders-as-built).
 
 ```text
 src/
@@ -135,7 +139,7 @@ src/
         clips.test.ts
 ```
 
-`chat-page.ts`, `admin.ts`, `auth.ts`, `dashboard-page.ts` and `index.ts` disappear. `drizzle.config.ts` gets a list of schema files: `platform/db/schema.ts` and `features/*/models/schema.ts`. Migrations stay in one `drizzle/` folder, one sequence, and no table is renamed. `scripts/import-clips.ts` imports the game's schema file instead of `src/db/schema`.
+`chat-page.ts`, `admin.ts`, `auth.ts`, `dashboard-page.ts` and `index.ts` disappear. `drizzle.config.ts` gets a list of schema files: `platform/db/schema.ts` and `features/*/models/schema.ts` (since 07, `features/*/infrastructure/schema.ts`). Migrations stay in one `drizzle/` folder, one sequence, and no table is renamed. `scripts/import-clips.ts` imports the game's schema file instead of `src/db/schema`.
 
 ## One guess, start to finish
 
@@ -191,6 +195,8 @@ From the controller on, this is exactly 01. The new part is the top: the registr
 - It's still one process. If the bot crashes, the website goes down too, and in-memory data is lost on every deploy.
 
 ## Fit with the roadmap
+
+> Written before 07. The ideas hold, but the paths inside a feature are the old ones: where this says `models/`, read `domain/` for rules, `application/` for actions and `infrastructure/` for tables and queries. Where it says `discord/` or `web/`, read `presentation/discord/` or `presentation/web/`.
 
 - Lesson 3, teams and a button lobby: all inside `language-game`: `models/teams.ts`, `discord/controllers/lobby.ts`, `discord/views/lobby.ts`. The lobby's buttons get a `lobby:` prefix, which is why `buttons` is a list from the start.
 - Lesson 4, public website and Discord login: player login is already in `platform/web`. The public home page stays in the platform, and the game adds its parts through routes. This is a good moment to build the home page from parts too.

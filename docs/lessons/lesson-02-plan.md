@@ -70,7 +70,7 @@ Goal: `/game start difficulty:easy` plays the game with five buttons instead of 
 
 ## Part 4: tidy the code into layers
 
-> Replaced: the refactor now follows `docs/architecture/06-platform-features.md` (a platform with features plugged in). The plan below is kept for history only. Don't build from it.
+> Replaced: the refactor now follows `docs/architecture/06-platform-features.md` (a platform with features plugged in), and the inside of each feature since follows `docs/architecture/07-feature-layers.md` (four layers). The plan below is kept for history only. Don't build from it.
 
 Goal: the bot, the website and the game rules live in separate places, with clear rules about who uses whom. Nothing changes for players. The tests pass at every step.
 
