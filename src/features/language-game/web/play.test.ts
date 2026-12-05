@@ -208,3 +208,14 @@ test("not being logged in and having no game look different to the page", async 
   expect(out.status).toBe(401);
   expect(await out.json()).toMatchObject({ error: "Not logged in" });
 });
+
+test("the page logs in back to /play and has no accent edges", async () => {
+  const page = await (await fetch(base + "/play")).text();
+  expect(page).toContain('href="/auth/login?next=/play"');
+  // The owner's rule: states are shown with a background tint, never a coloured bar on one side.
+  // The page's own style is the last one on the page, after the shared one.
+  const ownStyle = page.slice(page.lastIndexOf("<style>"), page.lastIndexOf("</style>"));
+  for (const banned of ["border-left", "border-right", "border-top", "border-bottom", "inset", "::before", "::after"]) {
+    expect(ownStyle).not.toContain(banned);
+  }
+});

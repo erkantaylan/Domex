@@ -1,7 +1,7 @@
 import { styles } from "./styles";
 
 // The public page: anyone can see the languages and log in to see their own games.
-// It still shows the game's parts by their addresses, /api/languages and /api/history, without
+// It still shows the game's parts by their addresses, /api/languages, /api/history and /play, without
 // importing the game. Building it from parts, like the dashboard, can come with the public website.
 export const homePage = `<!doctype html>
 <html lang="en">
@@ -16,6 +16,7 @@ ${styles}
   <span id="accountName"></span>
   <a id="loginLink" class="button" href="/auth/login" hidden>Log in with Discord</a>
   <button type="button" id="logoutButton" hidden>Log out</button>
+  <a class="button" href="/play">Play</a>
 </div>
 <details id="languages" name="topSections">
   <summary>Languages</summary>
