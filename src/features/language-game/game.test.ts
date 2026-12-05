@@ -196,7 +196,7 @@ test("stopping during the first countdown ends the game promptly with no clip", 
   const played: string[] = [];
   const { table, said } = fakeTable((filePath) => played.push(filePath));
   // The real 5 seconds: the game can only end in time if the stop cuts the wait short.
-  table.countdownMs = undefined;
+  delete table.countdownMs;
   const id = await startGame(table);
   createdGames.push(id);
 
@@ -423,7 +423,7 @@ test("a missing settings row means the defaults", async () => {
 
 test("a countdown of zero goes straight to the clip and says so", async () => {
   const { table, said, clip } = longClipTable();
-  table.countdownMs = undefined;
+  delete table.countdownMs;
   await startWith({ countdownSeconds: 0 }, table);
 
   await until(() => clip.played.length === 1);

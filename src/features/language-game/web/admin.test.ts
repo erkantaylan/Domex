@@ -86,7 +86,7 @@ function get(path: string, cookie?: string) {
   return fetch(origin + path, { headers: cookie ? { cookie } : {} });
 }
 
-function post(path: string, body: unknown, options: { cookie?: string; client?: string; origin?: string } = {}) {
+function post(path: string, body: unknown, options: { cookie?: string; client?: string | undefined; origin?: string } = {}) {
   const headers: Record<string, string> = { origin: options.origin ?? origin, "content-type": "application/json" };
   if (options.cookie) headers.cookie = options.cookie;
   if (options.client) headers["cf-connecting-ip"] = options.client;

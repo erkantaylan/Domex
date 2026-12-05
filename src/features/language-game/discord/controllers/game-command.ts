@@ -71,13 +71,14 @@ async function handleGameCommand(interaction: ChatInputCommandInteraction<"cache
             release();
           }
         },
-        easy: easy
-          ? {
-              players,
-              inVoice: (userId) => guild.voiceStates.cache.get(userId)?.channelId === channel.id,
-              showOptions: (roundId, options, total) => postEasyRound(channel, roundId, options, total),
-            }
-          : undefined,
+        // Only an easy game has this part of the table.
+        ...(easy && {
+          easy: {
+            players,
+            inVoice: (userId) => guild.voiceStates.cache.get(userId)?.channelId === channel.id,
+            showOptions: (roundId, options, total) => postEasyRound(channel, roundId, options, total),
+          },
+        }),
       });
       started = true;
       await interaction.editReply(

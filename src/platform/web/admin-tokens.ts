@@ -56,9 +56,10 @@ async function makeToken(request: Request) {
     .insert(adminTokens)
     .values({ name, tokenHash: hashOf(token), expiresAt: new Date(Date.now() + TOKEN_MS) })
     .returning({ id: adminTokens.id, expiresAt: adminTokens.expiresAt });
+  if (!row) throw new Error("Couldn't save the token");
   console.log(`The admin made a token named "${name}".`);
   // The only time the token itself leaves the server.
-  return privateJson({ id: row!.id, name, expiresAt: row!.expiresAt, token }, 201);
+  return privateJson({ id: row.id, name, expiresAt: row.expiresAt, token }, 201);
 }
 
 async function revokeToken(request: Request) {

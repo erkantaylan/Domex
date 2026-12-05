@@ -225,7 +225,7 @@ async function playRound(
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outcome = await new Promise<RoundOutcome>((resolve, reject) => {
-    const round: OpenRound = { id: row.id, language: clip.language, answersOpen: openFromStart, finish: resolve, easy };
+    const round: OpenRound = { id: row.id, language: clip.language, answersOpen: openFromStart, finish: resolve, ...(easy && { easy }) };
     game.round = round;
     if (game.stopped) return resolve("stopped");
 

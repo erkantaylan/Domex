@@ -81,7 +81,7 @@ function call(path: string, options: Options = {}) {
   if (options.auth !== undefined) headers.authorization = options.auth;
   const from = options.origin === undefined ? (options.auth === undefined ? origin : null) : options.origin;
   if (from) headers.origin = from;
-  const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+  const body = options.body === undefined ? null : JSON.stringify(options.body);
   return fetch(origin + path, { method: options.method ?? "GET", headers, body, redirect: "manual" });
 }
 
