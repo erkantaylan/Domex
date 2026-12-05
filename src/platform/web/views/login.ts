@@ -1,14 +1,27 @@
-import { head } from "./frame";
+import { dashboardLinks, page } from "./page";
 
-export const loginPage = `${head("Dashboard login")}<h1>Dashboard login</h1>
-<form id="form" novalidate>
-  <label class="field"><span>Username</span><input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200"></label>
-  <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" maxlength="200"></label>
-  <button id="submit">Log in</button>
-  <p id="error" role="alert" hidden></p>
-</form>
-<script>
-  const form = document.getElementById("form");
+export const loginPage = page({
+  title: "Dashboard login",
+  links: dashboardLinks,
+  current: "/dashboard",
+  body: `<section class="card mx-auto" style="max-width: 26rem">
+  <div class="card-body">
+    <h1 class="fs-xl mb-0">Dashboard login</h1>
+    <form id="form" class="vstack gap-5" novalidate>
+      <div class="form-field">
+        <label class="form-label" for="username">Username</label>
+        <input id="username" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200">
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" type="password" autocomplete="current-password" maxlength="200">
+      </div>
+      <button id="submit" class="btn-solid theme-primary">Log in</button>
+      <div id="error" class="alert theme-danger" role="alert" hidden></div>
+    </form>
+  </div>
+</section>`,
+  script: `  const form = document.getElementById("form");
   const submit = document.getElementById("submit");
   const errorBox = document.getElementById("error");
   const password = document.getElementById("password");
@@ -34,6 +47,5 @@ export const loginPage = `${head("Dashboard login")}<h1>Dashboard login</h1>
     else if (response?.status === 429) showError("Too many wrong tries. Please wait a few minutes and try again.");
     else if (response?.status === 503) location.reload();
     else showError("Couldn't log in. Please try again.");
-  });
-</script>
-</html>`;
+  });`,
+});

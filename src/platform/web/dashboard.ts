@@ -4,12 +4,13 @@ import { html } from "./respond";
 import { framePage } from "./views/frame";
 import { lockedPage } from "./views/locked";
 import { loginPage } from "./views/login";
+import { BOOTSTRAP_CSS_URL } from "./views/page";
 import { logsSection } from "./views/sections/logs";
 import { tokensSection } from "./views/sections/tokens";
 
-// Nothing here loads from elsewhere, so the page can't be framed or send data to another site.
-const PAGE_POLICY =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+// Nothing loads from elsewhere except Bootstrap's stylesheet, by its exact address, so the page can't
+// be framed or send data to another site. Bootstrap draws a few small icons, like the select arrow, as data: images.
+const PAGE_POLICY = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' ${BOOTSTRAP_CSS_URL}; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`;
 
 function page(body: string, status = 200) {
   return html(body, status, { "cache-control": "no-store", "content-security-policy": PAGE_POLICY });
