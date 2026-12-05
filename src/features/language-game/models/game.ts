@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../../platform/db";
 import { languagesWithClips, OPTIONS_PER_ROUND, pickClips, pickOptions, type PickedClip } from "./picking";
-import { games, guesses, rounds } from "./schema";
+import { games, guesses, rounds } from "../infrastructure/schema";
 import { DEFAULT_SETTINGS, settingsForNewGame, type GameSettings } from "./settings";
 
 const ROUNDS_PER_GAME = 3;

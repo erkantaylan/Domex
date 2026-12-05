@@ -6,12 +6,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq, like } from "drizzle-orm";
-import { startWebServer } from "../../../platform/web/server";
-import type { BotActions } from "../../../platform/bot-actions";
-import { db, runMigrations } from "../../../platform/db";
-import { sessions } from "../../../platform/db/schema";
-import { languageGame } from "../index";
-import { clips, games, guesses, languages, rounds } from "../models/schema";
+import { startWebServer } from "../../../../platform/web/server";
+import type { BotActions } from "../../../../platform/bot-actions";
+import { db, runMigrations } from "../../../../platform/db";
+import { sessions } from "../../../../platform/db/schema";
+import { languageGame } from "../../index";
+import { clips, games, guesses, languages, rounds } from "../../infrastructure/schema";
 
 const ALICE = "test-play-user-alice";
 const BOB = "test-play-user-bob";

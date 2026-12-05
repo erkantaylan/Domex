@@ -1,12 +1,12 @@
 import { afterAll, afterEach, beforeAll, expect, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { startWebServer } from "../../../platform/web/server";
-import { db, runMigrations } from "../../../platform/db";
-import { sessions } from "../../../platform/db/schema";
-import { languageGame } from "../index";
-import { gameSettings } from "../models/schema";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "../models/settings";
+import { startWebServer } from "../../../../platform/web/server";
+import { db, runMigrations } from "../../../../platform/db";
+import { sessions } from "../../../../platform/db/schema";
+import { languageGame } from "../../index";
+import { gameSettings } from "../../infrastructure/schema";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "../../models/settings";
 import { checkSettings } from "./controllers/settings";
 
 // The game's settings route behind the platform's admin login, through the real server, so the

@@ -1,5 +1,5 @@
 import { db } from "../../../platform/db";
-import { answersOpen, gameSettings, timerStart } from "./schema";
+import { answersOpen, gameSettings, timerStart } from "../infrastructure/schema";
 
 export type GameSettings = {
   countdownSeconds: number;

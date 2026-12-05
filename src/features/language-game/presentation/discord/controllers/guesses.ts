@@ -1,6 +1,6 @@
 // A chat message might be a guess. The game decides whether it counts.
 import type { Message } from "discord.js";
-import { handleGuess } from "../../models/game";
+import { handleGuess } from "../../../models/game";
 import { guessReaction } from "../views/game-messages";
 
 export function onGuessMessage(message: Message) {

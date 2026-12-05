@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db } from "../../../platform/db";
 import { languagesWithClips, OPTIONS_PER_ROUND, pickClips, pickOptions } from "./picking";
-import { clips, games, guesses, languages, rounds } from "./schema";
+import { clips, games, guesses, languages, rounds } from "../infrastructure/schema";
 
 // The solo game on the website, at /play. One player, 10 clips from 10 languages, 5 buttons per clip.
 // Everything lives in the database, nothing in memory and no timers: each request reads the game,

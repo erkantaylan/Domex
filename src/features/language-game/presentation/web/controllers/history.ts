@@ -1,6 +1,6 @@
-import type { Route } from "../../../../platform/feature";
-import { privateJson } from "../../../../platform/web/respond";
-import { getHistory } from "../../models/history";
+import type { Route } from "../../../../../platform/feature";
+import { privateJson } from "../../../../../platform/web/respond";
+import { getHistory } from "../../../models/history";
 
 // A player's own past games. Whose games comes only from the login, never from anything in the request.
 export const historyRoutes: Route[] = [

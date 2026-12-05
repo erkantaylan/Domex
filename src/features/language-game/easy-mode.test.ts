@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, runMigrations } from "../../platform/db";
-import { clips, games, guesses, languages, rounds } from "./models/schema";
+import { clips, games, guesses, languages, rounds } from "./infrastructure/schema";
 import {
   handleEasyPick as pickResult,
   handleGuess,
@@ -12,7 +12,7 @@ import {
   type GameTable,
 } from "./models/game";
 import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./models/settings";
-import { NOT_A_PLAYER, gameMessage, pickReply } from "./discord/views/game-messages";
+import { NOT_A_PLAYER, gameMessage, pickReply } from "./presentation/discord/views/game-messages";
 
 // Easy games against the real database, with Discord's buttons swapped for a fake. The game's events and
 // pick results go through the real wording in discord/views, so these tests also check what players read.

@@ -1,5 +1,5 @@
 // Tables that belong to the whole bot, not to one feature. Each feature keeps its own tables
-// in features/<name>/models/schema.ts, and drizzle.config.ts lists them all.
+// in features/<name>/infrastructure/schema.ts, and drizzle.config.ts lists them all.
 import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
 // A website login. The id itself lives only in the player's cookie: a stolen copy of this table can't log anyone in.

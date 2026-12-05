@@ -2,7 +2,7 @@ import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { count, eq } from "drizzle-orm";
 import { db } from "../../../platform/db";
-import { clips, languages } from "./schema";
+import { clips, languages } from "../infrastructure/schema";
 
 export const MAX_CLIP_BYTES = 50 * 1024 * 1024;
 

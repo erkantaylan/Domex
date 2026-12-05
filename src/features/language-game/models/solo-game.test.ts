@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { db, runMigrations } from "../../../platform/db";
 import { closeLeftoverGames } from "./game";
 import { getHistory } from "./history";
-import { clips, games, guesses, languages, rounds } from "./schema";
+import { clips, games, guesses, languages, rounds } from "../infrastructure/schema";
 import {
   answerSoloRound,
   currentSoloGame,

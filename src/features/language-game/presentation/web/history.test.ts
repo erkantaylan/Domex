@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq, inArray, like } from "drizzle-orm";
-import { answer } from "../../../platform/web/server";
-import { db, runMigrations } from "../../../platform/db";
-import { sessions } from "../../../platform/db/schema";
-import { clips, games, guesses, languages, rounds } from "../models/schema";
+import { answer } from "../../../../platform/web/server";
+import { db, runMigrations } from "../../../../platform/db";
+import { sessions } from "../../../../platform/db/schema";
+import { clips, games, guesses, languages, rounds } from "../../infrastructure/schema";
 import { historyRoutes } from "./controllers/history";
 
 // A player's own games, behind the platform's player login, which is tested in platform/web/auth.test.ts.

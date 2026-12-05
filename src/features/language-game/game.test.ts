@@ -1,10 +1,10 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, runMigrations } from "../../platform/db";
-import { clips, gameSettings, games, guesses, languages, rounds } from "./models/schema";
+import { clips, gameSettings, games, guesses, languages, rounds } from "./infrastructure/schema";
 import { handleGuess, isGameRunning, normalise, startGame, stopGame, type GameTable } from "./models/game";
 import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./models/settings";
-import { gameMessage, guessReaction } from "./discord/views/game-messages";
+import { gameMessage, guessReaction } from "./presentation/discord/views/game-messages";
 
 // Runs real games against the database with Discord swapped out. The game's events go through the real
 // wording in discord/views, so these tests also check what players read. That's why they sit here and

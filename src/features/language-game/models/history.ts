@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../../../platform/db";
-import { clips, games, guesses, languages, rounds } from "./schema";
+import { clips, games, guesses, languages, rounds } from "../infrastructure/schema";
 
 // The games this player has at least one guess in, newest first, with only their own guesses.
 // A finished web solo game is theirs even if every clip ran out of time with no guess.

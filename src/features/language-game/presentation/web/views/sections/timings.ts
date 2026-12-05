@@ -1,4 +1,4 @@
-import type { DashboardSection } from "../../../../../platform/feature";
+import type { DashboardSection } from "../../../../../../platform/feature";
 
 // The game timings form. It loads and saves through /api/admin/settings.
 export const timingsSection: DashboardSection = {

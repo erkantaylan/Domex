@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { answer } from "../../../platform/web/server";
+import { answer } from "../../../../platform/web/server";
 import { languageRoutes } from "./controllers/languages";
 
 // Moved from platform/web/testing-page.test.ts, where the public page is checked.

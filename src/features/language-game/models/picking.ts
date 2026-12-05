@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "../../../platform/db";
-import { clips, languages } from "./schema";
+import { clips, languages } from "../infrastructure/schema";
 
 // Picking clips and answer buttons, shared by the Discord game (game.ts) and the web solo game (solo-game.ts).
 

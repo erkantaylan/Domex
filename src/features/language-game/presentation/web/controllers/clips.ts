@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { Caller, Route } from "../../../../platform/feature";
-import { logChange } from "../../../../platform/web/admin-login";
-import { done, methodNotAllowed, privateJson } from "../../../../platform/web/respond";
-import { checkClipNames, listClipPaths, looksLikeMp3, MAX_CLIP_BYTES, saveClip } from "../../models/clips";
+import type { Caller, Route } from "../../../../../platform/feature";
+import { logChange } from "../../../../../platform/web/admin-login";
+import { done, methodNotAllowed, privateJson } from "../../../../../platform/web/respond";
+import { checkClipNames, listClipPaths, looksLikeMp3, MAX_CLIP_BYTES, saveClip } from "../../../models/clips";
 
 // The clip upload on the dashboard: the list of clips already there, and one MP3 at a time.
 async function list() {

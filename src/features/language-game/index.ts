@@ -1,17 +1,17 @@
 // The language game's card: what it plugs into the platform.
 import type { Feature } from "../../platform/feature";
-import { easyButtons } from "./discord/controllers/easy-buttons";
-import { gameCommand } from "./discord/controllers/game-command";
-import { onGuessMessage } from "./discord/controllers/guesses";
+import { easyButtons } from "./presentation/discord/controllers/easy-buttons";
+import { gameCommand } from "./presentation/discord/controllers/game-command";
+import { onGuessMessage } from "./presentation/discord/controllers/guesses";
 import { countClips } from "./models/clips";
 import { closeLeftoverGames } from "./models/game";
-import { clipRoutes } from "./web/controllers/clips";
-import { historyRoutes } from "./web/controllers/history";
-import { languageRoutes } from "./web/controllers/languages";
-import { playRoutes } from "./web/controllers/play";
-import { settingsRoutes } from "./web/controllers/settings";
-import { clipsSection } from "./web/views/sections/clips";
-import { timingsSection } from "./web/views/sections/timings";
+import { clipRoutes } from "./presentation/web/controllers/clips";
+import { historyRoutes } from "./presentation/web/controllers/history";
+import { languageRoutes } from "./presentation/web/controllers/languages";
+import { playRoutes } from "./presentation/web/controllers/play";
+import { settingsRoutes } from "./presentation/web/controllers/settings";
+import { clipsSection } from "./presentation/web/views/sections/clips";
+import { timingsSection } from "./presentation/web/views/sections/timings";
 
 export const languageGame: Feature = {
   name: "language-game",

@@ -1,10 +1,10 @@
 // /game start and /game stop. Checks the player's voice channel, claims voice, and hands the game a table
 // made of Discord and voice calls, so the game itself never touches Discord.
 import { ChannelType, MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
-import type { Command } from "../../../../platform/feature";
-import { claimVoice } from "../../../../platform/voice/owner";
-import { joinVoice, leaveVoice, playFile, stopAudio } from "../../../../platform/voice/voice";
-import { isGameRunning, startGame, stopGame } from "../../models/game";
+import type { Command } from "../../../../../platform/feature";
+import { claimVoice } from "../../../../../platform/voice/owner";
+import { joinVoice, leaveVoice, playFile, stopAudio } from "../../../../../platform/voice/voice";
+import { isGameRunning, startGame, stopGame } from "../../../models/game";
 import { postEasyRound } from "../views/easy-round";
 import { gameMessage } from "../views/game-messages";
 

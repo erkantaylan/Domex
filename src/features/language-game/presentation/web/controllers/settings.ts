@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { Caller, Route } from "../../../../platform/feature";
-import { logChange } from "../../../../platform/web/admin-login";
-import { readBody } from "../../../../platform/web/read-body";
-import { methodNotAllowed, privateJson } from "../../../../platform/web/respond";
+import type { Caller, Route } from "../../../../../platform/feature";
+import { logChange } from "../../../../../platform/web/admin-login";
+import { readBody } from "../../../../../platform/web/read-body";
+import { methodNotAllowed, privateJson } from "../../../../../platform/web/respond";
 import {
   ANSWERS_OPEN_CHOICES,
   loadSettings,
@@ -10,7 +10,7 @@ import {
   SECONDS_LIMITS,
   TIMER_START_CHOICES,
   type GameSettings,
-} from "../../models/settings";
+} from "../../../models/settings";
 
 // The game timings on the dashboard. An agent with an admin token may read and save them too.
 

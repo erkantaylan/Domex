@@ -1,4 +1,4 @@
-import type { DashboardSection } from "../../../../../platform/feature";
+import type { DashboardSection } from "../../../../../../platform/feature";
 
 // Uploading a folder of clips, one MP3 at a time, skipping the ones already on the server.
 export const clipsSection: DashboardSection = {

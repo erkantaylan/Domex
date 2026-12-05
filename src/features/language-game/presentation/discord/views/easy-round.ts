@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type VoiceChannel } from "discord.js";
-import type { EasyRoundView } from "../../models/game";
+import type { EasyRoundView } from "../../../models/game";
 
 // Discord allows button labels up to 80 characters, and language names can be longer.
 const MAX_LABEL = 80;

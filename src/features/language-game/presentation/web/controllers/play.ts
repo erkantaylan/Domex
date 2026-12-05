@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { Caller, Route } from "../../../../platform/feature";
-import { readBody } from "../../../../platform/web/read-body";
-import { html, methodNotAllowed, privateJson } from "../../../../platform/web/respond";
+import type { Caller, Route } from "../../../../../platform/feature";
+import { readBody } from "../../../../../platform/web/read-body";
+import { html, methodNotAllowed, privateJson } from "../../../../../platform/web/respond";
 import {
   answerSoloRound,
   currentSoloGame,
@@ -14,7 +14,7 @@ import {
   startSoloGame,
   type SoloProblem,
   type SoloState,
-} from "../../models/solo-game";
+} from "../../../models/solo-game";
 import { playPage } from "../views/play";
 
 // The solo game on the website. Whose game it is comes only from the login: a game id of

@@ -25,6 +25,10 @@ function placeOf(path: string): Place {
   const parts = path.split("/");
   if (parts[0] === "platform") return { area: "platform", part: parts.length > 2 ? parts[1]! : "" };
   if (parts[0] === "features" && parts.length > 1) {
+    // For now, presentation/discord and presentation/web keep the rules of discord/ and web/,
+    // and infrastructure/ keeps the rules of models/.
+    if (parts[2] === "presentation" && parts.length > 4) return { area: "feature", name: parts[1]!, part: parts[3]! };
+    if (parts[2] === "infrastructure" && parts.length > 3) return { area: "feature", name: parts[1]!, part: "models" };
     return { area: "feature", name: parts[1]!, part: parts.length > 3 ? parts[2]! : "" };
   }
   return { area: "other" };

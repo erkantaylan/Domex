@@ -1,4 +1,4 @@
-import { page, publicLinks } from "../../../../platform/web/views/page";
+import { page, publicLinks } from "../../../../../platform/web/views/page";
 
 // The solo game's page, at /play. It knows nothing the server hasn't told it: the time left comes from the
 // server, and the right answer only arrives once the clip is answered or its time is up.
