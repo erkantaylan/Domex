@@ -59,6 +59,7 @@ export const playPage = page({
         <p id="result" class="fs-lg fw-semibold mb-0" role="status" aria-live="polite"></p>
         <button type="button" id="nextButton" class="btn-solid theme-primary" hidden>Next clip</button>
       </div>
+      <div><button type="button" id="quitButton" class="btn-outline theme-secondary btn-sm">Quit game</button></div>
     </div>
 
     <div id="finish" class="vstack gap-4" hidden>
@@ -226,6 +227,8 @@ export const playPage = page({
       $("nextButton").textContent = state.status === "finished" ? "See your score" : "Next clip";
       $("nextButton").hidden = false;
     }
+    // Nothing left to quit once the last clip is answered.
+    $("quitButton").hidden = state.status !== "running";
     drawPlayButton();
     drawTime();
   }
@@ -337,6 +340,26 @@ export const playPage = page({
     });
   }
 
+  // Ends the game early. It's saved as stopped, and the page goes back to the start screen.
+  async function quitGame() {
+    if (!game || busy) return;
+    busy = true;
+    showError("");
+    try {
+      const { response, data } = await call("/api/play/quit", { game: game.id });
+      if (response.status === 401) return showLoggedOut(data);
+      if (!response.ok) return showError((data && data.error) || "Couldn't quit the game. Please try again.");
+      game = null;
+      stopAudio();
+      show("intro");
+      $("startButton").focus();
+    } catch {
+      showError("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      busy = false;
+    }
+  }
+
   function showFinish() {
     stopAudio();
     show("finish");
@@ -367,6 +390,7 @@ export const playPage = page({
   $("againButton").addEventListener("click", startGame);
   $("playClip").addEventListener("click", () => (audio.paused ? tryPlay() : audio.pause()));
   $("skipClip").addEventListener("click", () => endRound("skipped"));
+  $("quitButton").addEventListener("click", quitGame);
   $("nextButton").addEventListener("click", () => {
     if (!game) return;
     if (game.status === "finished") return showFinish();

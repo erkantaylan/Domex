@@ -5,6 +5,7 @@ import {
   answerSoloRound,
   currentSoloGame,
   nextSoloRound,
+  quitSoloGame,
   skipSoloRound,
   soloClipPath,
   SOLO_ROUNDS,
@@ -91,6 +92,13 @@ async function next(request: Request, caller: Caller) {
   return respond(() => nextSoloRound(action.gameId, playerId(caller)));
 }
 
+// Answers { game: null }: the page goes back to its start screen.
+async function quit(request: Request, caller: Caller) {
+  const action = await readAction(request, {});
+  if (!action) return badRequest();
+  return respond(() => quitSoloGame(action.gameId, playerId(caller)));
+}
+
 // Bytes "start-end" of a file, for the audio element: it asks for parts of the clip to seek and loop.
 function byteRange(header: string | null, size: number) {
   const match = header?.match(/^bytes=(\d*)-(\d*)$/);
@@ -154,8 +162,9 @@ export const playRoutes: Route[] = [
   { method: "POST", path: "/api/play/answer", who: "player", handle: answer },
   { method: "POST", path: "/api/play/skip", who: "player", handle: skip },
   { method: "POST", path: "/api/play/next", who: "player", handle: next },
+  { method: "POST", path: "/api/play/quit", who: "player", handle: quit },
   { method: "GET", path: "/api/play/audio", who: "player", handle: audio },
-  ...["/api/play/state", "/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next", "/api/play/audio"].map(
+  ...["/api/play/state", "/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next", "/api/play/quit", "/api/play/audio"].map(
     (path): Route => ({ method: "ANY", path, who: "player", handle: methodNotAllowed }),
   ),
 ];

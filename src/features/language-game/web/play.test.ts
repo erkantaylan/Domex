@@ -87,7 +87,7 @@ test("the page is open to anyone, but every game route needs a login", async () 
 
   expect((await get("/api/play/state", "")).status).toBe(401);
   expect((await get("/api/play/audio?game=1&round=1", "")).status).toBe(401);
-  for (const path of ["/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next"]) {
+  for (const path of ["/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next", "/api/play/quit"]) {
     expect((await post(path, { game: 1, round: 1, option: "x" }, "")).status).toBe(401);
   }
   // Posts from another website are refused before anything else, as everywhere on the server.
@@ -151,12 +151,24 @@ test("bad input gets a clear 4xx and saves nothing", async () => {
   expect(await guessCount(game.id)).toBe(1);
 });
 
+test("quitting ends the game: the page gets no game back, and none after a reload", async () => {
+  const game = await startGame();
+  const response = await post("/api/play/quit", { game: game.id });
+  expect(response.status).toBe(200);
+  expect(((await response.json()) as { game: unknown }).game).toBeNull();
+  expect(((await (await get("/api/play/state")).json()) as { game: unknown }).game).toBeNull();
+  const [saved] = await db.select({ status: games.status }).from(games).where(eq(games.id, game.id));
+  expect(saved!.status).toBe("stopped");
+  expect((await fetch(base + "/play").then((page) => page.text())).includes('id="quitButton"')).toBe(true);
+});
+
 test("another player's game is a 404 for everything, and nothing is saved", async () => {
   const game = await startGame();
   const option = game.round.options[0];
   expect((await post("/api/play/answer", { game: game.id, round: 1, option }, bobCookie)).status).toBe(404);
   expect((await post("/api/play/skip", { game: game.id, round: 1 }, bobCookie)).status).toBe(404);
   expect((await post("/api/play/next", { game: game.id }, bobCookie)).status).toBe(404);
+  expect((await post("/api/play/quit", { game: game.id }, bobCookie)).status).toBe(404);
   expect((await get(`/api/play/audio?game=${game.id}&round=1`, bobCookie)).status).toBe(404);
   expect(((await (await get("/api/play/state", bobCookie)).json()) as { game: unknown }).game).toBeNull();
   expect(await guessCount(game.id)).toBe(0);

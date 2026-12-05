@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { db } from "../../../platform/db";
 import { languagesWithClips, OPTIONS_PER_ROUND, pickClips, pickOptions } from "./picking";
 import { clips, games, guesses, languages, rounds } from "./schema";
@@ -197,23 +197,36 @@ export function soloGame(gameId: number, userId: string, clock: Clock = realCloc
   return stateOf(gameId, userId, clock());
 }
 
+// Ends running web games early, as "stopped", and closes their open round. Says how many it stopped.
+async function stopRunning(which: SQL | undefined, now: Date) {
+  const stopped = await db
+    .update(games)
+    .set({ status: "stopped", endedAt: now })
+    .where(and(which, eq(games.playedOn, "web"), eq(games.status, "running")))
+    .returning({ id: games.id });
+  if (stopped.length > 0) {
+    await db
+      .update(rounds)
+      .set({ endedAt: now })
+      .where(and(inArray(rounds.gameId, stopped.map((game) => game.id)), isNull(rounds.endedAt)));
+  }
+  return stopped.length;
+}
+
+// The Quit button: the player ends their own game early. Quitting a game that's already over changes nothing.
+export async function quitSoloGame(gameId: number, userId: string, clock: Clock = realClock) {
+  await ownGame(gameId, userId);
+  await stopRunning(and(eq(games.id, gameId), eq(games.startedBy, userId)), clock());
+  return null;
+}
+
 // A new game stops the player's unfinished one, then hands out the first clip.
 export async function startSoloGame(userId: string, clock: Clock = realClock) {
   const available = await languagesWithClips();
   if (available.length < Math.max(SOLO_ROUNDS, OPTIONS_PER_ROUND)) throw new SoloGameError("not-enough-clips");
 
   const now = clock();
-  const unfinished = await db
-    .update(games)
-    .set({ status: "stopped", endedAt: now })
-    .where(and(eq(games.startedBy, userId), eq(games.playedOn, "web"), eq(games.status, "running")))
-    .returning({ id: games.id });
-  if (unfinished.length > 0) {
-    await db
-      .update(rounds)
-      .set({ endedAt: now })
-      .where(and(inArray(rounds.gameId, unfinished.map((game) => game.id)), isNull(rounds.endedAt)));
-  }
+  await stopRunning(eq(games.startedBy, userId), now);
 
   const [game] = await db
     .insert(games)

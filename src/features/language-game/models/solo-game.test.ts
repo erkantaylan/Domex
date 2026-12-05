@@ -9,6 +9,7 @@ import {
   currentSoloGame,
   LATE_GRACE_MS,
   nextSoloRound,
+  quitSoloGame,
   skipSoloRound,
   soloClipPath,
   soloGame,
@@ -186,6 +187,21 @@ test("starting a new game stops the unfinished one", async () => {
   const [round] = await db.select().from(rounds).where(eq(rounds.gameId, first.id));
   expect(round!.endedAt).not.toBeNull();
   expect(await refused(answerSoloRound(first.id, USER, 1, first.round!.options[0]!, at(2000)))).toBe("game-over");
+});
+
+test("quitting stops the game and closes its clip, and only the player's own game", async () => {
+  const state = await startSoloGame(USER, at(0));
+  expect(await refused(quitSoloGame(state.id, OTHER, at(1000)))).toBe("not-found");
+  expect((await currentSoloGame(USER, at(1000)))!.id).toBe(state.id);
+
+  await quitSoloGame(state.id, USER, at(1000));
+  expect(await currentSoloGame(USER, at(2000))).toBeNull();
+  expect((await soloGame(state.id, USER, at(2000))).status).toBe("stopped");
+  const [round] = await db.select().from(rounds).where(eq(rounds.gameId, state.id));
+  expect(round!.endedAt).not.toBeNull();
+  expect(await refused(nextSoloRound(state.id, USER, at(2000)))).toBe("game-over");
+  // Quitting again changes nothing.
+  await quitSoloGame(state.id, USER, at(3000));
 });
 
 test("another player's game can't be seen, played or listened to", async () => {
