@@ -6,11 +6,11 @@ The building the features live in. It owns the Discord client and command regist
 
 - `platform/` never imports `features/`. It only talks to a feature through the card the feature hands `main.ts` (`feature.ts` has the types: `Feature`, `Command`, `Button`, `Route`, `DashboardSection`).
 - Features may import from here. A feature's `models/` may only use `platform/db` and `platform/logs`.
-- `src/imports.test.ts` checks all of this.
+- `src/imports.test.ts` checks all of this, and `bun run check:cycles` checks that no files import each other in a circle.
 
 ## Tests
 
-Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test.ts`. Many need Postgres, so run `bun run db:up` first, then `bun run check` (typecheck, tests, migration check).
+Next to the code: `web/*.test.ts`, `discord/registry.test.ts`, `voice/owner.test.ts`. Many need Postgres, so run `bun run db:up` first, then `bun run check` (typecheck, import circles, tests, migration check).
 
 ## Web pages
 

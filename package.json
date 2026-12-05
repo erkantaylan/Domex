@@ -6,9 +6,10 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit -p .",
     "check:imports": "bun test src/imports.test.ts",
+    "check:cycles": "depcruise src scripts drizzle.config.ts",
     "db:up": "docker compose up -d --wait postgres",
     "db:check": "bun scripts/check-migrations.ts",
-    "check": "bun run typecheck && bun run test && bun run db:check"
+    "check": "bun run typecheck && bun run check:cycles && bun run test && bun run db:check"
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
@@ -19,7 +20,9 @@
     "opusscript": "^0.1.1"
   },
   "devDependencies": {
+    "@swc/core": "^1.16.30",
     "@types/bun": "^1.4.4",
+    "dependency-cruiser": "^18.9.0",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2"
   }
