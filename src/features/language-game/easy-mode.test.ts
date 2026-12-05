@@ -1,21 +1,26 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, runMigrations } from "../../platform/db";
+import { createDiscordGames } from "./application/discord-game";
+import { saveSettings as save } from "./application/game-settings";
+import type { EasyTable, GameTable } from "./application/ports";
+import { DEFAULT_SETTINGS, type GameSettings } from "./domain/settings";
+import { clipRepository } from "./infrastructure/clip-repository";
+import { discordGameRepository } from "./infrastructure/discord-game-repository";
 import { clips, games, guesses, languages, rounds } from "./infrastructure/schema";
-import {
-  handleEasyPick as pickResult,
-  handleGuess,
-  isGameRunning,
-  startGame,
-  stopGame,
-  type EasyTable,
-  type GameTable,
-} from "./models/game";
-import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./models/settings";
+import { settingsRepository } from "./infrastructure/settings-repository";
 import { NOT_A_PLAYER, gameMessage, pickReply } from "./presentation/discord/views/game-messages";
 
+// The games and the settings, wired to Postgres the way index.ts does it.
+const { handleEasyPick: pickResult, handleGuess, isGameRunning, startGame, stopGame } = createDiscordGames({
+  games: discordGameRepository,
+  clips: clipRepository,
+  settings: settingsRepository,
+});
+const saveSettings = (settings: GameSettings) => save(settingsRepository, settings);
+
 // Easy games against the real database, with Discord's buttons swapped for a fake. The game's events and
-// pick results go through the real wording in discord/views, so these tests also check what players read.
+// pick results go through the real wording in presentation/discord/views, so these tests also check what players read.
 const GUILD = "easy-test-guild";
 const CHANNEL = "easy-test-channel";
 const createdGames: number[] = [];

@@ -1,7 +1,9 @@
 // The ports: what the game's steps need from the outside world, written as types. The steps in this
 // folder only ever call these. infrastructure/ fills them in with Postgres and files, tests fill them in
 // with small fakes, and index.ts decides which is used.
+import type { GameEvent } from "../domain/discord-game";
 import type { Clip } from "../domain/picking";
+import type { GameSettings } from "../domain/settings";
 import type { SoloGame } from "../domain/solo-game";
 
 // What time it is. Tests pass their own, so a timeout needs no real waiting.
@@ -13,6 +15,13 @@ export type ClipRepository = {
   all: () => Promise<Clip[]>;
   // The names of the languages that have at least one clip.
   languagesWithClips: () => Promise<string[]>;
+};
+
+// The game timings saved from the dashboard.
+export type SettingsRepository = {
+  // What was saved, as it was saved, or null when nothing has been saved yet.
+  load: () => Promise<GameSettings | null>;
+  save: (settings: GameSettings) => Promise<void>;
 };
 
 // A round about to be handed out in a solo game. Its 30 seconds start at startedAt.
@@ -52,3 +61,58 @@ export type SoloGameRepository = {
 
 // What the solo game's steps are given.
 export type SoloGamePorts = { games: SoloGameRepository; clips: ClipRepository; clock: Clock };
+
+// The Discord games, saved as they're played. Their rules and timers run in memory, in discord-game.ts.
+export type DiscordGameRepository = {
+  create: (game: { guildId: string; channelId: string; startedBy: string; difficulty: "easy" | "normal" }) => Promise<number>;
+  // Saves how the game ended, and when: now.
+  end: (gameId: number, status: "finished" | "stopped" | "failed") => Promise<void>;
+  // options are the easy round's 5 buttons in the order shown, null in normal mode. Gives the round's id.
+  addRound: (round: { gameId: number; clipId: number; number: number; options: string[] | null }) => Promise<number>;
+  // Saves that the round has ended, now.
+  endRound: (roundId: number) => Promise<void>;
+  saveGuess: (guess: { roundId: number; userId: string; text: string; correct: boolean }) => Promise<void>;
+  // After a restart: marks the Discord games still saved as running as failed, in one statement.
+  // Web solo games are left alone: they keep their state in the database and go on.
+  failLeftoverGames: () => Promise<void>;
+};
+
+// What the Discord game's steps are given.
+export type DiscordGamePorts = { games: DiscordGameRepository; clips: ClipRepository; settings: SettingsRepository };
+
+// An easy round's message, once its buttons are posted.
+export type EasyRoundView = {
+  // Shows how many players have picked, like "4/6 picked".
+  showPicked: (picked: number, total: number) => Promise<unknown>;
+  // Switches the buttons off and shows the right answer.
+  close: (rightIndex: number) => Promise<unknown>;
+};
+
+// What easy mode needs from Discord on top of the table. A game with this is an easy game.
+export type EasyTable = {
+  // Fixed when the game starts: the people in the voice channel, not counting bots.
+  players: string[];
+  // Whether the player is in the game's voice channel right now.
+  inVoice: (userId: string) => boolean;
+  // Posts the round's buttons, one per option, in this order.
+  showOptions: (roundId: number, options: string[], total: number) => Promise<EasyRoundView>;
+};
+
+// What one game needs from Discord and voice: a port handed over with each game, not once in index.ts,
+// because it belongs to one channel. presentation/discord/controllers/game-command.ts builds it, and
+// tests build one without Discord.
+export type GameTable = {
+  guildId: string;
+  channelId: string;
+  startedBy: string;
+  // Tells the game's channel what happened.
+  tell: (event: GameEvent) => Promise<unknown>;
+  join: () => Promise<void>;
+  // Resolves when the clip has finished or been stopped.
+  play: (filePath: string) => Promise<void>;
+  stopAudio: () => void;
+  leave: () => void;
+  answerWindowMs?: number;
+  countdownMs?: number;
+  easy?: EasyTable;
+};

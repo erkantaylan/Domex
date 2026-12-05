@@ -1,12 +1,18 @@
 import { afterAll, afterEach, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { like } from "drizzle-orm";
-import { startWebServer } from "../../../../platform/web/server";
-import { db, runMigrations } from "../../../../platform/db";
-import { adminTokens } from "../../../../platform/db/schema";
-import { addLog, captureLogs, recentLogs } from "../../../../platform/logs/logs";
-import { languageGame } from "../../index";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../../models/settings";
+import { startWebServer } from "../../platform/web/server";
+import { db, runMigrations } from "../../platform/db";
+import { adminTokens } from "../../platform/db/schema";
+import { addLog, captureLogs, recentLogs } from "../../platform/logs/logs";
+import { languageGame } from "./index";
+import * as gameSettingsSteps from "./application/game-settings";
+import { DEFAULT_SETTINGS, type GameSettings } from "./domain/settings";
+import { settingsRepository } from "./infrastructure/settings-repository";
+
+// The settings steps with the real database behind them, the way index.ts wires them.
+const loadSettings = () => gameSettingsSteps.loadSettings(settingsRepository);
+const saveSettings = (settings: GameSettings) => gameSettingsSteps.saveSettings(settingsRepository, settings);
 
 // Admin tokens on the game's admin routes. Goes through the real server, like admin.test.ts, so the
 // same-page check is part of what's tested. Making tokens and where they're refused is tested in

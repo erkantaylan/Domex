@@ -1,6 +1,6 @@
 // Everything the game says: the lines in the game's channel, the reaction on a typed guess, and the
 // private reply to an easy-mode pick. The game only hands over what happened; the words are chosen here.
-import type { GameEvent, PickResult } from "../../../models/game";
+import type { GameEvent, PickResult } from "../../../domain/discord-game";
 
 export const NOT_A_PLAYER = "Only players who were in voice when the game started can answer.";
 

@@ -3,14 +3,9 @@ import type { Caller, Route } from "../../../../../platform/feature";
 import { logChange } from "../../../../../platform/web/admin-login";
 import { readBody } from "../../../../../platform/web/read-body";
 import { methodNotAllowed, privateJson } from "../../../../../platform/web/respond";
-import {
-  ANSWERS_OPEN_CHOICES,
-  loadSettings,
-  saveSettings,
-  SECONDS_LIMITS,
-  TIMER_START_CHOICES,
-  type GameSettings,
-} from "../../../models/settings";
+import { loadSettings, saveSettings } from "../../../application/game-settings";
+import type { SettingsRepository } from "../../../application/ports";
+import { ANSWERS_OPEN_CHOICES, SECONDS_LIMITS, TIMER_START_CHOICES, type GameSettings } from "../../../domain/settings";
 
 // The game timings on the dashboard. An agent with an admin token may read and save them too.
 
@@ -54,20 +49,22 @@ export function checkSettings(input: unknown): SettingsCheck {
   return { ok: false, errors };
 }
 
-async function show() {
-  return privateJson({ settings: await loadSettings() });
-}
+export function settingsRoutes(settings: SettingsRepository): Route[] {
+  async function show() {
+    return privateJson({ settings: await loadSettings(settings) });
+  }
 
-async function save(request: Request, caller: Caller) {
-  const checked = checkSettings(await readBody(request));
-  if (!checked.ok) return privateJson({ errors: checked.errors }, 400);
-  await saveSettings(checked.settings);
-  logChange(caller.admin!, "saved the game timings.");
-  return privateJson({ settings: checked.settings });
-}
+  async function save(request: Request, caller: Caller) {
+    const checked = checkSettings(await readBody(request));
+    if (!checked.ok) return privateJson({ errors: checked.errors }, 400);
+    await saveSettings(settings, checked.settings);
+    logChange(caller.admin!, "saved the game timings.");
+    return privateJson({ settings: checked.settings });
+  }
 
-export const settingsRoutes: Route[] = [
-  { method: "GET", path: "/api/admin/settings", who: "admin-or-token", handle: show },
-  { method: "POST", path: "/api/admin/settings", who: "admin-or-token", handle: save },
-  { method: "ANY", path: "/api/admin/settings", who: "admin-or-token", handle: methodNotAllowed },
-];
+  return [
+    { method: "GET", path: "/api/admin/settings", who: "admin-or-token", handle: show },
+    { method: "POST", path: "/api/admin/settings", who: "admin-or-token", handle: save },
+    { method: "ANY", path: "/api/admin/settings", who: "admin-or-token", handle: methodNotAllowed },
+  ];
+}

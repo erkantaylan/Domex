@@ -2,11 +2,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { eq } from "drizzle-orm";
-import { startWebServer } from "../../../../platform/web/server";
-import type { BotActions } from "../../../../platform/bot-actions";
-import { db, runMigrations } from "../../../../platform/db";
-import { languageGame } from "../../index";
-import { clips, languages } from "../../infrastructure/schema";
+import { startWebServer } from "../../platform/web/server";
+import type { BotActions } from "../../platform/bot-actions";
+import { db, runMigrations } from "../../platform/db";
+import { languageGame } from "./index";
+import { clips, languages } from "./infrastructure/schema";
 
 const LANGUAGE = "Zz Upload Test";
 const mp3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]);

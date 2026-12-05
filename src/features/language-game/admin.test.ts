@@ -1,13 +1,20 @@
 import { afterAll, afterEach, beforeAll, expect, setSystemTime, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { startWebServer } from "../../../../platform/web/server";
-import { db, runMigrations } from "../../../../platform/db";
-import { sessions } from "../../../../platform/db/schema";
-import { languageGame } from "../../index";
-import { gameSettings } from "../../infrastructure/schema";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, settingsForNewGame } from "../../models/settings";
-import { checkSettings } from "./controllers/settings";
+import { startWebServer } from "../../platform/web/server";
+import { db, runMigrations } from "../../platform/db";
+import { sessions } from "../../platform/db/schema";
+import { languageGame } from "./index";
+import * as gameSettingsSteps from "./application/game-settings";
+import { DEFAULT_SETTINGS, type GameSettings } from "./domain/settings";
+import { gameSettings } from "./infrastructure/schema";
+import { settingsRepository } from "./infrastructure/settings-repository";
+import { checkSettings } from "./presentation/web/controllers/settings";
+
+// The settings steps with the real database behind them, the way index.ts wires them.
+const loadSettings = () => gameSettingsSteps.loadSettings(settingsRepository);
+const saveSettings = (settings: GameSettings) => gameSettingsSteps.saveSettings(settingsRepository, settings);
+const settingsForNewGame = () => gameSettingsSteps.settingsForNewGame(settingsRepository);
 
 // The game's settings route behind the platform's admin login, through the real server, so the
 // same-origin check is part of what's tested. Discord is faked. The login on its own is tested in

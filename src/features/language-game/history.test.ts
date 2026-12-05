@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq, inArray, like } from "drizzle-orm";
-import { answer } from "../../../../platform/web/server";
-import { db, runMigrations } from "../../../../platform/db";
-import { sessions } from "../../../../platform/db/schema";
-import { clips, games, guesses, languages, rounds } from "../../infrastructure/schema";
-import { historyRoutes } from "./controllers/history";
+import { answer } from "../../platform/web/server";
+import { db, runMigrations } from "../../platform/db";
+import { sessions } from "../../platform/db/schema";
+import { clips, games, guesses, languages, rounds } from "./infrastructure/schema";
+import { historyRoutes } from "./presentation/web/controllers/history";
 
 // A player's own games, behind the platform's player login, which is tested in platform/web/auth.test.ts.
 // Real database. Games reuse existing clips: a made-up clip in the table

@@ -4,11 +4,11 @@ import { ChannelType, MessageFlags, SlashCommandBuilder, type ChatInputCommandIn
 import type { Command } from "../../../../../platform/feature";
 import { claimVoice } from "../../../../../platform/voice/owner";
 import { joinVoice, leaveVoice, playFile, stopAudio } from "../../../../../platform/voice/voice";
-import { isGameRunning, startGame, stopGame } from "../../../models/game";
+import type { DiscordGames } from "../../../application/discord-game";
 import { postEasyRound } from "../views/easy-round";
 import { gameMessage } from "../views/game-messages";
 
-async function handleGameCommand(interaction: ChatInputCommandInteraction<"cached">) {
+async function handleGameCommand({ isGameRunning, startGame, stopGame }: DiscordGames, interaction: ChatInputCommandInteraction<"cached">) {
   const { guild } = interaction;
 
   if (interaction.options.getSubcommand() === "stop") {
@@ -96,21 +96,23 @@ async function handleGameCommand(interaction: ChatInputCommandInteraction<"cache
   }
 }
 
-export const gameCommand: Command = {
-  data: new SlashCommandBuilder()
-    .setName("game")
-    .setDescription("Play Language Jungle")
-    .addSubcommand((sub) =>
-      sub
-        .setName("start")
-        .setDescription("Start a game in your voice channel")
-        .addStringOption((option) =>
-          option
-            .setName("difficulty")
-            .setDescription("Easy: pick from 5 buttons. Normal: type the language.")
-            .addChoices({ name: "easy", value: "easy" }, { name: "normal", value: "normal" }),
-        ),
-    )
-    .addSubcommand((sub) => sub.setName("stop").setDescription("Stop the current game")),
-  run: handleGameCommand,
-};
+const commandData = new SlashCommandBuilder()
+  .setName("game")
+  .setDescription("Play Language Jungle")
+  .addSubcommand((sub) =>
+    sub
+      .setName("start")
+      .setDescription("Start a game in your voice channel")
+      .addStringOption((option) =>
+        option
+          .setName("difficulty")
+          .setDescription("Easy: pick from 5 buttons. Normal: type the language.")
+          .addChoices({ name: "easy", value: "easy" }, { name: "normal", value: "normal" }),
+      ),
+  )
+  .addSubcommand((sub) => sub.setName("stop").setDescription("Stop the current game"));
+
+// The command, given the running games. index.ts makes those once, with the database behind them.
+export function gameCommand(games: DiscordGames): Command {
+  return { data: commandData, run: (interaction) => handleGameCommand(games, interaction) };
+}

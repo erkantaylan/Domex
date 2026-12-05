@@ -1,14 +1,29 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { db, runMigrations } from "../../platform/db";
+import { createDiscordGames } from "./application/discord-game";
+import { saveSettings as save } from "./application/game-settings";
+import type { GameTable } from "./application/ports";
+import { normalise } from "./domain/discord-game";
+import { DEFAULT_SETTINGS, type GameSettings } from "./domain/settings";
+import { clipRepository } from "./infrastructure/clip-repository";
+import { discordGameRepository } from "./infrastructure/discord-game-repository";
 import { clips, gameSettings, games, guesses, languages, rounds } from "./infrastructure/schema";
-import { handleGuess, isGameRunning, normalise, startGame, stopGame, type GameTable } from "./models/game";
-import { DEFAULT_SETTINGS, saveSettings, type GameSettings } from "./models/settings";
+import { settingsRepository } from "./infrastructure/settings-repository";
 import { gameMessage, guessReaction } from "./presentation/discord/views/game-messages";
 
+// The games and the settings, wired to Postgres the way index.ts does it.
+const { handleGuess, isGameRunning, startGame, stopGame } = createDiscordGames({
+  games: discordGameRepository,
+  clips: clipRepository,
+  settings: settingsRepository,
+});
+const saveSettings = (settings: GameSettings) => save(settingsRepository, settings);
+
 // Runs real games against the database with Discord swapped out. The game's events go through the real
-// wording in discord/views, so these tests also check what players read. That's why they sit here and
-// not in models/, which must not import discord/.
+// wording in presentation/discord/views, so these tests also check what players read. That's why they sit
+// here at the top of the feature, which may use every layer, and not in application/, which must not
+// import presentation/.
 const GUILD = "test-guild";
 const CHANNEL = "test-channel";
 const createdGames: number[] = [];

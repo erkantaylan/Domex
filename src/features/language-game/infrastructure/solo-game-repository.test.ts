@@ -10,9 +10,9 @@ import { skipSoloRound as skip } from "../application/solo-game/skip-solo-round"
 import { soloClipPath as clipPath } from "../application/solo-game/solo-clip-path";
 import { startSoloGame as begin } from "../application/solo-game/start-solo-game";
 import { LATE_GRACE_MS, SOLO_ROUND_MS, SOLO_ROUNDS, type SoloProblem } from "../domain/solo-game";
-import { closeLeftoverGames } from "../models/game";
 import { getHistory } from "../models/history";
 import { clipRepository } from "./clip-repository";
+import { discordGameRepository } from "./discord-game-repository";
 import { clips, games, guesses, languages, rounds } from "./schema";
 import { soloGameRepository } from "./solo-game-repository";
 
@@ -32,6 +32,8 @@ const skipSoloRound = (gameId: number, userId: string, number: number, clock = r
 const nextSoloRound = (gameId: number, userId: string, clock = realClock) => next(on(clock), gameId, userId);
 const quitSoloGame = (gameId: number, userId: string, clock = realClock) => quit(on(clock), gameId, userId);
 const soloClipPath = (gameId: number, userId: string, number: number) => clipPath(on(realClock), gameId, userId, number);
+// What the game's onStart does after a restart.
+const closeLeftoverGames = () => discordGameRepository.failLeftoverGames();
 const USER = "test-solo-user-alice";
 const OTHER = "test-solo-user-bob";
 const start = Date.now();

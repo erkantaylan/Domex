@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, integer, pgEnum, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { ANSWERS_OPEN_CHOICES, TIMER_START_CHOICES } from "../domain/settings";
 
 // The language game's tables. The platform's own tables (logins and admin tokens) are in platform/db/schema.ts.
 
@@ -67,8 +68,9 @@ export const guesses = pgTable("guesses", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const answersOpen = pgEnum("answers_open", ["during", "after"]);
-export const timerStart = pgEnum("timer_start", ["answers-open", "clip-end"]);
+// The same choices the domain's settings use, so the two can't drift apart.
+export const answersOpen = pgEnum("answers_open", ANSWERS_OPEN_CHOICES);
+export const timerStart = pgEnum("timer_start", TIMER_START_CHOICES);
 
 // The game timings set on the dashboard. The check keeps this table to one row.
 export const gameSettings = pgTable(
