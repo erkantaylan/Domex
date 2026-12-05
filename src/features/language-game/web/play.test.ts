@@ -213,9 +213,15 @@ test("the page logs in back to /play and has no accent edges", async () => {
   const page = await (await fetch(base + "/play")).text();
   expect(page).toContain('href="/auth/login?next=/play"');
   // The owner's rule: states are shown with a background tint, never a coloured bar on one side.
-  // The page's own style is the last one on the page, after the shared one.
-  const ownStyle = page.slice(page.lastIndexOf("<style>"), page.lastIndexOf("</style>"));
-  for (const banned of ["border-left", "border-right", "border-top", "border-bottom", "inset", "::before", "::after"]) {
+  // Bootstrap's stylesheet comes from its CDN, so all the CSS written here is the one style block.
+  expect(page.split("<style>").length).toBe(2);
+  const ownStyle = page.slice(page.indexOf("<style>"), page.indexOf("</style>"));
+  for (const banned of ["border-left", "border-right", "border-top", "border-bottom", "border-inline", "border-block", "inset", "::before", "::after"]) {
     expect(ownStyle).not.toContain(banned);
+  }
+  // Nor the Bootstrap utilities that draw a border on one side.
+  for (const banned of ["border-start", "border-end", "border-top", "border-bottom"]) {
+    expect(page).not.toContain(`class="${banned}`);
+    expect(page).not.toMatch(new RegExp(`class="[^"]* ${banned}[" ]`));
   }
 });

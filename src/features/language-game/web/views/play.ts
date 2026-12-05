@@ -1,100 +1,87 @@
-import { styles } from "../../../../platform/web/views/styles";
+import { page, publicLinks } from "../../../../platform/web/views/page";
 
 // The solo game's page, at /play. It knows nothing the server hasn't told it: the time left comes from the
 // server, and the right answer only arrives once the clip is answered or its time is up.
 // Plain strings and textContent only, so nothing from the database is ever read as HTML.
-export const playPage = `<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Play · Language Jungle</title>
-${styles}
-<style>
-  main#play { padding-bottom: 24px; }
-  #play [hidden] { display: none !important; }
-  #play h2 { font-size: 1.1rem; margin: 0 0 8px; }
-  #play p { margin: 0 0 12px; }
-  button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .primary { padding: 10px 22px; background: var(--accent); color: var(--bg); }
-  .topLine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-weight: 600; }
-  .barLabel { display: flex; justify-content: space-between; margin-top: 12px; font-size: .9rem; color: var(--muted); }
-  .track { height: 12px; margin-top: 4px; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-  .fill { width: 0; height: 100%; background: var(--accent); }
-  #timeBar.low .fill { background: #c0392b; }
-  #secondsLeft { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
-  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 16px 0; }
-  .options button { min-height: 52px; text-align: left; color: var(--text); border-color: var(--line); }
-  .options button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .options button:disabled { cursor: default; opacity: .55; }
-  .options button.right, .options button.wrong { opacity: 1; }
-  .options button.right { background: color-mix(in srgb, var(--accent) 24%, transparent); border-color: var(--accent); }
-  .options button.wrong { background: rgba(192, 57, 43, .2); border-color: #c0392b; }
-  .tag { display: block; font-size: .8rem; font-weight: 600; }
-  #result { min-height: 1.5em; font-weight: 600; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  #resultList { margin: 0 0 16px; padding: 0; list-style: none; }
-  #resultList li { margin-bottom: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
-  #resultList li.right { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-  #resultList li.wrong { background: rgba(192, 57, 43, .14); }
-  #resultList .language { font-weight: 600; }
-  #audioNote { color: #c0392b; }
-</style>
-<h1>Language Jungle</h1>
-<p class="source"><a href="/">Home page</a></p>
-<main id="play">
-  <p id="loading" role="status">Loading...</p>
+export const playPage = page({
+  title: "Play · Language Jungle",
+  links: publicLinks,
+  current: "/play",
+  // The bars move every frame, so no easing. A button that shows the answer stays at full strength when disabled.
+  css: `  #play .progress-bar { transition: none; }
+  #options { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+  #options button { min-height: 3.5rem; }
+  #clipHelp:not(:has(> :not([hidden]))) { display: none; }
+  #options button.shown { --bs-btn-disabled-opacity: 1; }
+  #secondsLeft { font-variant-numeric: tabular-nums; }`,
+  body: `<section id="play" class="card">
+  <div class="card-body">
+    <p id="loading" class="mb-0" role="status">Loading...</p>
 
-  <section id="loggedOut" hidden>
-    <h2>Guess the language</h2>
-    <p id="loginNote">Log in with Discord to play.</p>
-    <a id="loginLink" class="button" href="/auth/login?next=/play">Log in with Discord</a>
-  </section>
-
-  <section id="intro" hidden>
-    <h2>Guess the language</h2>
-    <p>You'll hear 10 clips, each in a different language. For each one, pick the language from 5 choices.</p>
-    <p>You get one guess and 30 seconds per clip. Turn your sound on.</p>
-    <button type="button" id="startButton" class="primary">Start</button>
-  </section>
-
-  <section id="round" hidden>
-    <div class="topLine"><span id="counter">Clip 1 of 10</span><span id="score">Score: 0</span></div>
-
-    <div class="barLabel"><span>Clip</span><span id="clipTime">0:00</span></div>
-    <div class="track" id="clipBar" role="progressbar" aria-label="Clip position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill"></div></div>
-
-    <div class="barLabel"><span>Time left</span><span><span id="secondsLeft">30</span> s</span></div>
-    <div class="track" id="timeBar" role="progressbar" aria-label="Time left" aria-valuemin="0" aria-valuemax="30" aria-valuenow="30"><div class="fill"></div></div>
-
-    <p id="audioNote" role="alert" hidden></p>
-    <div class="actions" style="margin-top: 12px">
-      <button type="button" id="playClip" hidden>Play the clip</button>
-      <button type="button" id="skipClip" hidden>Skip this clip</button>
+    <div id="loggedOut" class="vstack gap-4 align-items-start" hidden>
+      <h1 class="fs-2xl mb-0">Guess the language</h1>
+      <p id="loginNote" class="mb-0">Log in with Discord to play.</p>
+      <a id="loginLink" class="btn-solid theme-primary" href="/auth/login?next=/play">Log in with Discord</a>
     </div>
 
-    <div id="options" class="options" role="group" aria-label="Which language is it?"></div>
-    <p id="result" role="status" aria-live="polite"></p>
-    <button type="button" id="nextButton" class="primary" hidden>Next clip</button>
-  </section>
-
-  <section id="finish" hidden>
-    <h2 id="finalScore"></h2>
-    <ol id="resultList"></ol>
-    <div class="actions">
-      <button type="button" id="againButton" class="primary">Play again</button>
-      <a href="/">See all your games on the home page</a>
+    <div id="intro" class="vstack gap-4 align-items-start" hidden>
+      <h1 class="fs-2xl mb-0">Guess the language</h1>
+      <p class="mb-0">You'll hear 10 clips, each in a different language. For each one, pick the language from 5 choices.</p>
+      <p class="mb-0">You get one guess and 30 seconds per clip. Turn your sound on.</p>
+      <button type="button" id="startButton" class="btn-solid theme-primary btn-lg">Start</button>
     </div>
-  </section>
 
-  <p id="error" role="alert"></p>
-</main>
-<audio id="clip" loop preload="auto"></audio>
-<script>
-  const $ = (id) => document.getElementById(id);
+    <div id="round" class="vstack gap-4" hidden>
+      <div class="d-flex flex-wrap justify-content-between gap-2 fw-semibold">
+        <h1 id="counter" class="fs-lg mb-0">Clip 1 of 10</h1>
+        <span id="score" class="badge badge-subtle theme-primary fs-md">Score: 0</span>
+      </div>
+
+      <div>
+        <div class="d-flex justify-content-between fs-sm fg-2 mb-1"><span>Clip</span><span id="clipTime">0:00</span></div>
+        <div class="progress" id="clipBar" role="progressbar" aria-label="Clip position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" style="width: 0%"></div></div>
+      </div>
+
+      <div>
+        <div class="d-flex justify-content-between fs-sm fg-2 mb-1"><span>Time left</span><span class="fw-semibold fg-body"><span id="secondsLeft">30</span> s</span></div>
+        <div class="progress" id="timeBar" role="progressbar" aria-label="Time left in seconds" aria-valuemin="0" aria-valuemax="30" aria-valuenow="30"><div class="progress-bar" style="width: 100%"></div></div>
+        <span id="timeSpoken" class="visually-hidden" aria-live="polite"></span>
+      </div>
+
+      <div id="clipHelp" class="d-flex flex-wrap gap-2">
+        <div id="audioNote" class="alert theme-danger w-100 mb-0" role="alert" hidden></div>
+        <button type="button" id="playClip" class="btn-solid theme-primary" hidden>Play the clip</button>
+        <button type="button" id="skipClip" class="btn-outline theme-danger" hidden>Skip this clip</button>
+      </div>
+
+      <div id="options" class="d-grid gap-2" role="group" aria-label="Which language is it?"></div>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <p id="result" class="fs-lg fw-semibold mb-0" role="status" aria-live="polite"></p>
+        <button type="button" id="nextButton" class="btn-solid theme-primary" hidden>Next clip</button>
+      </div>
+    </div>
+
+    <div id="finish" class="vstack gap-4" hidden>
+      <h1 id="finalScore" class="fs-2xl mb-0"></h1>
+      <ol id="resultList" class="list-group mb-0"></ol>
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <button type="button" id="againButton" class="btn-solid theme-primary">Play again</button>
+        <a href="/">See all your games on the home page</a>
+      </div>
+    </div>
+
+    <div id="error" class="alert theme-danger mt-4 mb-0" role="alert"></div>
+  </div>
+</section>
+<audio id="clip" loop preload="auto"></audio>`,
+  script: `  const $ = (id) => document.getElementById(id);
   const sections = ["loading", "loggedOut", "intro", "round", "finish"];
   const audio = $("clip");
   const optionsBox = $("options");
   const ROUND_SECONDS = 30;
+  const OPTION_CLASS = "btn-outline theme-primary flex-column";
+  const RIGHT_CLASS = "btn-subtle theme-success flex-column shown";
+  const WRONG_CLASS = "btn-subtle theme-danger flex-column shown";
 
   // The game as the server last sent it, and when this round's time runs out, by this page's clock.
   let game = null;
@@ -146,11 +133,12 @@ ${styles}
   function optionButton(option) {
     const button = document.createElement("button");
     button.type = "button";
+    button.className = OPTION_CLASS;
     button.dataset.option = option;
     const name = document.createElement("span");
     name.textContent = option;
     const tag = document.createElement("span");
-    tag.className = "tag";
+    tag.className = "d-block fs-sm fw-semibold";
     button.append(name, tag);
     button.addEventListener("click", () => answer(option));
     return button;
@@ -194,8 +182,8 @@ ${styles}
       const isRight = Boolean(result) && option === result.answer;
       const isPicked = Boolean(result) && option === result.picked;
       button.disabled = !round.open || busy;
-      button.classList.toggle("right", isRight);
-      button.classList.toggle("wrong", isPicked && !isRight);
+      // Right and wrong are a tinted button with words on it, never colour alone.
+      button.className = isRight ? RIGHT_CLASS : isPicked ? WRONG_CLASS : OPTION_CLASS;
       button.lastChild.textContent = isRight && isPicked ? "Your answer: right" : isRight ? "Right answer" : isPicked ? "Your answer: wrong" : "";
     }
 
@@ -212,13 +200,19 @@ ${styles}
     drawTime();
   }
 
+  // Screen readers hear the time left only at a few moments, not every second.
+  const SPOKEN_SECONDS = [20, 10, 5];
+
   function showTimeLeft(left) {
     const seconds = Math.ceil(left / 1000);
     const bar = $("timeBar");
+    if (SPOKEN_SECONDS.includes(seconds) && $("secondsLeft").textContent !== String(seconds) && game && game.round.open) {
+      $("timeSpoken").textContent = seconds + " seconds left";
+    }
     $("secondsLeft").textContent = String(seconds);
     bar.firstElementChild.style.width = (left / (ROUND_SECONDS * 10)) + "%";
     bar.setAttribute("aria-valuenow", String(seconds));
-    bar.classList.toggle("low", seconds <= 5);
+    bar.classList.toggle("theme-danger", seconds <= 5);
   }
 
   // Counts down while the round is open. Once it's over, the time left stays where it stopped.
@@ -319,9 +313,9 @@ ${styles}
     $("finalScore").textContent = "You got " + game.score + " out of " + game.totalRounds + ".";
     $("resultList").replaceChildren(...game.results.map((result) => {
       const item = document.createElement("li");
-      item.className = result.correct ? "right" : "wrong";
+      item.className = "list-group-item " + (result.correct ? "theme-success" : "theme-danger");
       const language = document.createElement("span");
-      language.className = "language";
+      language.className = "fw-semibold";
       language.textContent = "Clip " + result.number + ": " + result.answer;
       const said = result.correct ? "Right" : result.picked ? "Wrong, you said " + result.picked : "No answer";
       item.append(language, " · " + said);
@@ -377,6 +371,5 @@ ${styles}
   }
 
   load();
-  requestAnimationFrame(tick);
-</script>
-</html>`;
+  requestAnimationFrame(tick);`,
+});
