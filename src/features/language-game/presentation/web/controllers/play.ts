@@ -2,19 +2,15 @@ import { z } from "zod";
 import type { Caller, Route } from "../../../../../platform/feature";
 import { readBody } from "../../../../../platform/web/read-body";
 import { html, methodNotAllowed, privateJson } from "../../../../../platform/web/respond";
-import {
-  answerSoloRound,
-  currentSoloGame,
-  nextSoloRound,
-  quitSoloGame,
-  skipSoloRound,
-  soloClipPath,
-  SOLO_ROUNDS,
-  SoloGameError,
-  startSoloGame,
-  type SoloProblem,
-  type SoloState,
-} from "../../../models/solo-game";
+import type { SoloGamePorts } from "../../../application/ports";
+import { answerSoloRound } from "../../../application/solo-game/answer-solo-round";
+import { currentSoloGame } from "../../../application/solo-game/current-solo-game";
+import { nextSoloRound } from "../../../application/solo-game/next-solo-round";
+import { quitSoloGame } from "../../../application/solo-game/quit-solo-game";
+import { skipSoloRound } from "../../../application/solo-game/skip-solo-round";
+import { soloClipPath } from "../../../application/solo-game/solo-clip-path";
+import { startSoloGame } from "../../../application/solo-game/start-solo-game";
+import { SOLO_ROUNDS, SoloGameError, type SoloProblem, type SoloState } from "../../../domain/solo-game";
 import { playPage } from "../views/play";
 
 // The solo game on the website. Whose game it is comes only from the login: a game id of
@@ -73,31 +69,6 @@ async function readAction<T>(request: Request, schema: z.ZodType<T>) {
 
 const playerId = (caller: Caller) => caller.player!.id;
 
-async function answer(request: Request, caller: Caller) {
-  const action = await readAction(request, answerAction);
-  if (!action) return badRequest();
-  return respond(() => answerSoloRound(action.game, playerId(caller), action.round, action.option));
-}
-
-async function skip(request: Request, caller: Caller) {
-  const action = await readAction(request, roundAction);
-  if (!action) return badRequest();
-  return respond(() => skipSoloRound(action.game, playerId(caller), action.round));
-}
-
-async function next(request: Request, caller: Caller) {
-  const action = await readAction(request, gameAction);
-  if (!action) return badRequest();
-  return respond(() => nextSoloRound(action.game, playerId(caller)));
-}
-
-// Answers { game: null }: the page goes back to its start screen.
-async function quit(request: Request, caller: Caller) {
-  const action = await readAction(request, gameAction);
-  if (!action) return badRequest();
-  return respond(() => quitSoloGame(action.game, playerId(caller)));
-}
-
 // Bytes "start-end" of a file, for the audio element: it asks for parts of the clip to seek and loop.
 function byteRange(header: string | null, size: number) {
   const match = header?.match(/^bytes=(\d*)-(\d*)$/);
@@ -122,14 +93,14 @@ const audioQuery = z.object({
 });
 
 // The clip of one of the player's own rounds. The headers say nothing about the file: no name, no path.
-async function audio(request: Request, caller: Caller) {
+async function audio(ports: SoloGamePorts, request: Request, caller: Caller) {
   const params = new URL(request.url).searchParams;
   const query = audioQuery.safeParse({ game: params.get("game"), round: params.get("round") });
   if (!query.success) return badRequest();
 
   let filePath: string;
   try {
-    filePath = await soloClipPath(query.data.game, playerId(caller), query.data.round);
+    filePath = await soloClipPath(ports, query.data.game, playerId(caller), query.data.round);
   } catch (error) {
     if (error instanceof SoloGameError) return privateJson({ error: PROBLEMS[error.problem][1] }, 404);
     throw error;
@@ -158,17 +129,45 @@ async function audio(request: Request, caller: Caller) {
   return new Response(await file.arrayBuffer(), { headers });
 }
 
-export const playRoutes: Route[] = [
-  // The page itself is open to anyone: it shows a login button when nobody is logged in.
-  { method: "GET", path: "/play", who: "anyone", handle: () => html(playPage, 200, { "cache-control": "no-store" }) },
-  { method: "GET", path: "/api/play/state", who: "player", handle: (_request, caller) => respond(() => currentSoloGame(playerId(caller))) },
-  { method: "POST", path: "/api/play/start", who: "player", handle: (_request, caller) => respond(() => startSoloGame(playerId(caller))) },
-  { method: "POST", path: "/api/play/answer", who: "player", handle: answer },
-  { method: "POST", path: "/api/play/skip", who: "player", handle: skip },
-  { method: "POST", path: "/api/play/next", who: "player", handle: next },
-  { method: "POST", path: "/api/play/quit", who: "player", handle: quit },
-  { method: "GET", path: "/api/play/audio", who: "player", handle: audio },
-  ...["/api/play/state", "/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next", "/api/play/quit", "/api/play/audio"].map(
-    (path): Route => ({ method: "ANY", path, who: "player", handle: methodNotAllowed }),
-  ),
-];
+// The routes, given the ports the game's steps use. index.ts decides which ones: Postgres and the real clock.
+export function playRoutes(ports: SoloGamePorts): Route[] {
+  async function answer(request: Request, caller: Caller) {
+    const action = await readAction(request, answerAction);
+    if (!action) return badRequest();
+    return respond(() => answerSoloRound(ports, action.game, playerId(caller), action.round, action.option));
+  }
+
+  async function skip(request: Request, caller: Caller) {
+    const action = await readAction(request, roundAction);
+    if (!action) return badRequest();
+    return respond(() => skipSoloRound(ports, action.game, playerId(caller), action.round));
+  }
+
+  async function next(request: Request, caller: Caller) {
+    const action = await readAction(request, gameAction);
+    if (!action) return badRequest();
+    return respond(() => nextSoloRound(ports, action.game, playerId(caller)));
+  }
+
+  // Answers { game: null }: the page goes back to its start screen.
+  async function quit(request: Request, caller: Caller) {
+    const action = await readAction(request, gameAction);
+    if (!action) return badRequest();
+    return respond(() => quitSoloGame(ports, action.game, playerId(caller)));
+  }
+
+  return [
+    // The page itself is open to anyone: it shows a login button when nobody is logged in.
+    { method: "GET", path: "/play", who: "anyone", handle: () => html(playPage, 200, { "cache-control": "no-store" }) },
+    { method: "GET", path: "/api/play/state", who: "player", handle: (_request, caller) => respond(() => currentSoloGame(ports, playerId(caller))) },
+    { method: "POST", path: "/api/play/start", who: "player", handle: (_request, caller) => respond(() => startSoloGame(ports, playerId(caller))) },
+    { method: "POST", path: "/api/play/answer", who: "player", handle: answer },
+    { method: "POST", path: "/api/play/skip", who: "player", handle: skip },
+    { method: "POST", path: "/api/play/next", who: "player", handle: next },
+    { method: "POST", path: "/api/play/quit", who: "player", handle: quit },
+    { method: "GET", path: "/api/play/audio", who: "player", handle: (request, caller) => audio(ports, request, caller) },
+    ...["/api/play/state", "/api/play/start", "/api/play/answer", "/api/play/skip", "/api/play/next", "/api/play/quit", "/api/play/audio"].map(
+      (path): Route => ({ method: "ANY", path, who: "player", handle: methodNotAllowed }),
+    ),
+  ];
+}

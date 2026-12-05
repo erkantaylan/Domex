@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../../../platform/db";
-import { languagesWithClips, OPTIONS_PER_ROUND, pickClips, pickOptions, type PickedClip } from "./picking";
+import { OPTIONS_PER_ROUND, pickClips, pickOptions, type Clip } from "../domain/picking";
+import { clipRepository } from "../infrastructure/clip-repository";
 import { games, guesses, rounds } from "../infrastructure/schema";
 import { DEFAULT_SETTINGS, settingsForNewGame, type GameSettings } from "./settings";
 
@@ -129,11 +130,11 @@ export async function startGame(table: GameTable) {
 
   try {
     game.settings = await settingsForNewGame();
-    const picked = await pickClips(ROUNDS_PER_GAME);
+    const picked = pickClips(await clipRepository.all(), ROUNDS_PER_GAME);
     if (picked.length < ROUNDS_PER_GAME) throw new Error("Not enough clips imported");
     if (table.easy) {
       if (table.easy.players.length === 0) throw new Error("No players in voice");
-      game.languages = await languagesWithClips();
+      game.languages = await clipRepository.languagesWithClips();
       if (game.languages.length < OPTIONS_PER_ROUND) throw new Error("Not enough languages for easy mode");
     }
 
@@ -157,7 +158,7 @@ export async function startGame(table: GameTable) {
   }
 }
 
-async function runGame(game: Game, picked: PickedClip[]) {
+async function runGame(game: Game, picked: Clip[]) {
   const { table } = game;
   let status: "finished" | "stopped" | "failed" = "finished";
   try {

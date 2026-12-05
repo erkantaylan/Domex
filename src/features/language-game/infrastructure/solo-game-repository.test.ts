@@ -1,27 +1,37 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { db, runMigrations } from "../../../platform/db";
-import { closeLeftoverGames } from "./game";
-import { getHistory } from "./history";
-import { clips, games, guesses, languages, rounds } from "../infrastructure/schema";
-import {
-  answerSoloRound,
-  currentSoloGame,
-  LATE_GRACE_MS,
-  nextSoloRound,
-  quitSoloGame,
-  skipSoloRound,
-  soloClipPath,
-  soloGame,
-  SOLO_ROUND_MS,
-  SOLO_ROUNDS,
-  startSoloGame,
-  type Clock,
-  type SoloProblem,
-} from "./solo-game";
+import type { Clock, SoloGamePorts } from "../application/ports";
+import { answerSoloRound as answer } from "../application/solo-game/answer-solo-round";
+import { currentSoloGame as current, soloGame as look } from "../application/solo-game/current-solo-game";
+import { nextSoloRound as next } from "../application/solo-game/next-solo-round";
+import { quitSoloGame as quit } from "../application/solo-game/quit-solo-game";
+import { skipSoloRound as skip } from "../application/solo-game/skip-solo-round";
+import { soloClipPath as clipPath } from "../application/solo-game/solo-clip-path";
+import { startSoloGame as begin } from "../application/solo-game/start-solo-game";
+import { LATE_GRACE_MS, SOLO_ROUND_MS, SOLO_ROUNDS, type SoloProblem } from "../domain/solo-game";
+import { closeLeftoverGames } from "../models/game";
+import { getHistory } from "../models/history";
+import { clipRepository } from "./clip-repository";
+import { clips, games, guesses, languages, rounds } from "./schema";
+import { soloGameRepository } from "./solo-game-repository";
 
-// The web solo game against the real database, using the clips already imported (it needs 10 languages).
+// The web solo game against the real database, using the clips already imported (it needs 10 languages):
+// the game's steps from application/ with the Postgres repositories behind them, the way index.ts wires them.
 // Time comes from a clock the test moves by hand, so timeouts need no real waiting.
+
+// The steps, with the real repositories and the test's clock. Each takes the clock last, so the tests read as before.
+const on = (clock: Clock): SoloGamePorts => ({ games: soloGameRepository, clips: clipRepository, clock });
+const realClock: Clock = () => new Date();
+const startSoloGame = (userId: string, clock = realClock) => begin(on(clock), userId);
+const currentSoloGame = (userId: string, clock = realClock) => current(on(clock), userId);
+const soloGame = (gameId: number, userId: string, clock = realClock) => look(on(clock), gameId, userId);
+const answerSoloRound = (gameId: number, userId: string, number: number, option: string, clock = realClock) =>
+  answer(on(clock), gameId, userId, number, option);
+const skipSoloRound = (gameId: number, userId: string, number: number, clock = realClock) => skip(on(clock), gameId, userId, number);
+const nextSoloRound = (gameId: number, userId: string, clock = realClock) => next(on(clock), gameId, userId);
+const quitSoloGame = (gameId: number, userId: string, clock = realClock) => quit(on(clock), gameId, userId);
+const soloClipPath = (gameId: number, userId: string, number: number) => clipPath(on(realClock), gameId, userId, number);
 const USER = "test-solo-user-alice";
 const OTHER = "test-solo-user-bob";
 const start = Date.now();
