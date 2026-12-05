@@ -209,6 +209,19 @@ test("not being logged in and having no game look different to the page", async 
   expect(await out.json()).toMatchObject({ error: "Not logged in" });
 });
 
+// Playing it is checked in a browser by hand; this only checks the page still has the pieces.
+test("after the answer the clip stops, and one button plays and pauses it", async () => {
+  const page = await (await fetch(base + "/play")).text();
+  // One button for both jobs: the autoplay fallback during a round, and Play or Pause once it's over.
+  expect(page.match(/id="playClip"/g)).toHaveLength(1);
+  expect(page).toContain('"Pause" : "Play the clip"');
+  // The round being over stops the clip and sends it back to the start.
+  expect(page).toMatch(/audio\.pause\(\);\s*audio\.currentTime = 0;/);
+  // Its label follows the audio element's own events, not a flag of its own.
+  expect(page).toContain('["play", "playing", "pause", "ended", "error"]');
+  expect(page).toContain("audio.paused ? tryPlay() : audio.pause()");
+});
+
 test("the page logs in back to /play and has no accent edges", async () => {
   const page = await (await fetch(base + "/play")).text();
   expect(page).toContain('href="/auth/login?next=/play"');

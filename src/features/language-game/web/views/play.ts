@@ -90,6 +90,8 @@ export const playPage = page({
   // How the round ended on this page, for the result line: "skipped" or "time".
   let endedBy = "";
   let lastTimeReport = -Infinity;
+  // The round whose clip was already stopped when it ended, so it's stopped once, not on every redraw.
+  let stoppedKey = "";
 
   function show(name) {
     for (const id of sections) $(id).hidden = id !== name;
@@ -125,9 +127,29 @@ export const playPage = page({
   // Browsers only play sound after a click. If this isn't right after one, a button asks for it.
   function tryPlay() {
     const played = audio.play();
-    if (played) played.then(() => ($("playClip").hidden = true)).catch((error) => {
+    if (played) played.catch((error) => {
       if (error && error.name === "NotAllowedError") $("playClip").hidden = false;
     });
+  }
+
+  // A new clip plays by itself, but only while its round is open.
+  function autoPlay() {
+    if (game && game.round && game.round.open) tryPlay();
+  }
+
+  // One button, two jobs. During a round it only shows when the browser blocked the sound.
+  // Once the round is over it stays, as Play or Pause. The audio element's own events redraw it, so it can't drift.
+  function drawPlayButton() {
+    const button = $("playClip");
+    const playing = !audio.paused;
+    button.textContent = playing ? "Pause" : "Play the clip";
+    if (!game || !game.round || game.round.open) {
+      button.className = "btn-solid theme-primary";
+      if (playing) button.hidden = true;
+      return;
+    }
+    button.className = "btn-outline theme-primary";
+    button.hidden = !audio.getAttribute("src") || Boolean(audio.error);
   }
 
   function optionButton(option) {
@@ -166,6 +188,7 @@ export const playPage = page({
       optionsBox.replaceChildren(...round.options.map(optionButton));
       $("audioNote").hidden = true;
       $("skipClip").hidden = true;
+      $("playClip").hidden = true;
       endedBy = "";
       lastTimeReport = -Infinity;
       // A round that's already over when it's first drawn, like after a reload: no time left to show.
@@ -192,11 +215,18 @@ export const playPage = page({
       $("result").textContent = "";
       $("nextButton").hidden = true;
     } else {
+      // The round is over: the clip stops and goes back to the start. The player can play it again.
+      if (stoppedKey !== key) {
+        stoppedKey = key;
+        audio.pause();
+        audio.currentTime = 0;
+      }
       $("result").textContent = resultLine(round);
       $("skipClip").hidden = true;
       $("nextButton").textContent = state.status === "finished" ? "See your score" : "Next clip";
       $("nextButton").hidden = false;
     }
+    drawPlayButton();
     drawTime();
   }
 
@@ -299,7 +329,7 @@ export const playPage = page({
     $("startButton").disabled = true;
     $("againButton").disabled = true;
     act("/api/play/start", {}, () => {
-      tryPlay();
+      autoPlay();
       if (optionsBox.firstChild) optionsBox.firstChild.focus();
     }).finally(() => {
       $("startButton").disabled = false;
@@ -335,19 +365,19 @@ export const playPage = page({
 
   $("startButton").addEventListener("click", startGame);
   $("againButton").addEventListener("click", startGame);
-  $("playClip").addEventListener("click", () => tryPlay());
+  $("playClip").addEventListener("click", () => (audio.paused ? tryPlay() : audio.pause()));
   $("skipClip").addEventListener("click", () => endRound("skipped"));
   $("nextButton").addEventListener("click", () => {
     if (!game) return;
     if (game.status === "finished") return showFinish();
     audio.pause();
     act("/api/play/next", { game: game.id }, () => {
-      tryPlay();
+      autoPlay();
       if (optionsBox.firstChild) optionsBox.firstChild.focus();
     });
   });
 
-  audio.addEventListener("playing", () => ($("playClip").hidden = true));
+  for (const event of ["play", "playing", "pause", "ended", "error"]) audio.addEventListener(event, drawPlayButton);
   audio.addEventListener("error", () => {
     if (!audio.getAttribute("src")) return;
     $("audioNote").textContent = "Couldn't load this clip." + (game && game.round.open ? " You can skip it; it counts as a wrong answer." : "");
@@ -363,7 +393,7 @@ export const playPage = page({
       if (!response.ok || !data) throw new Error();
       if (!data.game) return show("intro");
       render(data.game);
-      tryPlay();
+      autoPlay();
     } catch {
       show("intro");
       showError("Couldn't load the game. Reload the page to try again.");
